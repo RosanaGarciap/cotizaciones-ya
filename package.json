@@ -1,0 +1,20 @@
+{
+  "name": "cotizaciones-ya",
+  "version": "1.0.0",
+  "description": "**Cotizaciones Ya!** is a Venezuelan platform where businesses register, manage their products and services with prices, and (in a later stage) connect their social media accounts so customers can receive automatic quotes.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RosanaGarciap/cotizaciones-ya.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/RosanaGarciap/cotizaciones-ya/issues"
+  },
+  "homepage": "https://github.com/RosanaGarciap/cotizaciones-ya#readme"
+}
