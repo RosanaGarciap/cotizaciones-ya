@@ -1,80 +1,146 @@
+// Imports Express router and bcrypt for password hashing and verification in ES modules.
 import { Router } from 'express';
 import bcrypt from 'bcrypt';
 import { pool } from '../db/pool.js';
 
 const router = Router();
+const ALLOWED_ROLES = new Set(['admin', 'regente', 'cotizador']);
+const SALT_ROUNDS = 10;
 
-// Health check route to verify server and database connectivity
-router.get('/health', async (req, res) => {
+// Creates a new user with a bcrypt-hashed password and opens a session.
+router.post('/register', async (req, res, next) => {
   try {
-    await pool.query('SELECT 1');
-    console.log('[Cotizaciones Ya!] Health check passed');
-    return res.status(200).json({ ok: true });
-  } catch (err) {
-    console.error('[Cotizaciones Ya!] Health check failed:', err);
-    return res.status(500).json({ ok: false, error: 'Database unavailable' });
-  }
-});
+    const { nombre, email, password, rol, empresa_id } = req.body;
 
-// Render login page
-router.get('/login', (req, res) => {
-  if (req.session?.user) {
-    return res.redirect('/dashboard');
-  }
-  return res.render('login', { error: null, email: '' });
-});
-
-// Authenticate credentials and persist session in PostgreSQL
-router.post('/login', async (req, res, next) => {
-  const cleanEmail = (req.body.email || '').trim().toLowerCase();
-  const password = req.body.password || '';
-
-  try {
-    if (!cleanEmail || !password) {
-      return res.status(400).render('login', {
-        error: 'Email and password are required.',
-        email: cleanEmail
+    if (!nombre || !email || !password || !rol) {
+      return res.status(400).json({
+        error: 'nombre, email, password, and rol are required.',
       });
     }
 
+    if (!ALLOWED_ROLES.has(rol)) {
+      return res.status(400).json({
+        error: 'Invalid rol. Allowed values: admin, regente, cotizador.',
+      });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const normalizedName = String(nombre).trim();
+
+    let resolvedEmpresaId = null;
+    if (rol !== 'admin') {
+      const parsedEmpresaId = Number(empresa_id);
+      if (!Number.isInteger(parsedEmpresaId) || parsedEmpresaId <= 0) {
+        return res.status(400).json({
+          error: 'empresa_id is required for regente and cotizador users.',
+        });
+      }
+
+      const companyResult = await pool.query(
+        'SELECT id, activa FROM empresas WHERE id = $1 LIMIT 1',
+        [parsedEmpresaId]
+      );
+
+      const company = companyResult.rows[0];
+      if (!company) {
+        return res.status(404).json({ error: 'Company not found.' });
+      }
+
+      if (!company.activa) {
+        return res.status(400).json({ error: 'Company is inactive.' });
+      }
+
+      resolvedEmpresaId = company.id;
+    }
+
+    const passwordHash = await bcrypt.hash(String(password), SALT_ROUNDS);
+
     const { rows } = await pool.query(
-      `SELECT id, empresa_id, nombre, email, password_hash, rol, activo
-       FROM usuarios
-       WHERE LOWER(email) = $1`,
-      [cleanEmail]
+      `INSERT INTO usuarios (empresa_id, nombre, email, password_hash, rol, activo)
+       VALUES ($1, $2, $3, $4, $5, TRUE)
+       RETURNING id, empresa_id, nombre, email, rol, activo, creado_en`,
+      [resolvedEmpresaId, normalizedName, normalizedEmail, passwordHash, rol]
+    );
+
+    const createdUser = rows[0];
+
+    // Regenerates session ID before storing user data to prevent session fixation.
+    req.session.regenerate((err) => {
+      if (err) {
+        return next(err);
+      }
+
+      req.session.user = {
+        id: createdUser.id,
+        empresa_id: createdUser.empresa_id,
+        nombre: createdUser.nombre,
+        email: createdUser.email,
+        rol: createdUser.rol,
+      };
+
+      return res.status(201).json({
+        message: 'User created and authenticated.',
+        user: req.session.user,
+      });
+    });
+  } catch (err) {
+    // Handles PostgreSQL unique violation on usuarios.email (code 23505).
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'Email is already registered.' });
+    }
+    return next(err);
+  }
+});
+
+// Verifies user credentials against usuarios and starts an authenticated session.
+router.post('/login', async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({ error: 'email and password are required.' });
+    }
+
+    const normalizedEmail = String(email).trim().toLowerCase();
+
+    const { rows } = await pool.query(
+      `SELECT
+         u.id,
+         u.empresa_id,
+         u.nombre,
+         u.email,
+         u.password_hash,
+         u.rol,
+         u.activo,
+         e.activa AS empresa_activa
+       FROM usuarios u
+       LEFT JOIN empresas e ON e.id = u.empresa_id
+       WHERE LOWER(u.email) = $1
+       LIMIT 1`,
+      [normalizedEmail]
     );
 
     const user = rows[0];
-    if (!user) {
-      console.warn(`[Cotizaciones Ya!] Login failed: unknown email ${cleanEmail}`);
-      return res.status(401).render('login', {
-        error: 'Invalid email or password.',
-        email: cleanEmail
-      });
+    if (!user || !user.activo) {
+      return res.status(401).json({ error: 'Invalid credentials.' });
     }
 
-    if (!user.activo) {
-      console.warn(`[Cotizaciones Ya!] Login blocked: inactive user ID ${user.id}`);
-      return res.status(403).render('login', {
-        error: 'This user account is inactive.',
-        email: cleanEmail
-      });
+    if (user.empresa_id !== null && user.empresa_activa === false) {
+      return res.status(403).json({ error: 'Company account is inactive.' });
     }
 
-    const isMatch = await bcrypt.compare(password, user.password_hash);
-    if (!isMatch) {
-      console.warn(`[Cotizaciones Ya!] Login failed: invalid password for user ID ${user.id}`);
-      return res.status(401).render('login', {
-        error: 'Invalid email or password.',
-        email: cleanEmail
-      });
+    const passwordMatches = await bcrypt.compare(String(password), user.password_hash);
+    if (!passwordMatches) {
+      return res.status(401).json({ error: 'Invalid credentials.' });
     }
 
-    // Regenerate session ID to prevent session fixation
-    req.session.regenerate((regenErr) => {
-      if (regenErr) {
-        console.error('[Cotizaciones Ya!] Session regeneration failed:', regenErr);
-        return next(regenErr);
+    if (!ALLOWED_ROLES.has(user.rol)) {
+      return res.status(403).json({ error: 'Invalid user role.' });
+    }
+
+    req.session.regenerate((err) => {
+      if (err) {
+        return next(err);
       }
 
       req.session.user = {
@@ -82,42 +148,42 @@ router.post('/login', async (req, res, next) => {
         empresa_id: user.empresa_id,
         nombre: user.nombre,
         email: user.email,
-        rol: user.rol
+        rol: user.rol,
       };
 
-      req.session.save((saveErr) => {
-        if (saveErr) {
-          console.error('[Cotizaciones Ya!] Failed to save session in PostgreSQL:', saveErr);
-          return next(saveErr);
-        }
-        console.log(`[Cotizaciones Ya!] User ID ${user.id} (${user.rol}) logged in`);
-        return res.redirect('/dashboard');
+      return res.status(200).json({
+        message: 'Authenticated successfully.',
+        user: req.session.user,
       });
     });
   } catch (err) {
-    console.error('[Cotizaciones Ya!] Unexpected error during login:', err);
     return next(err);
   }
 });
 
-// Destroy session in PostgreSQL and clear session cookie
+// Destroys the active session and clears the session cookie.
 router.post('/logout', (req, res, next) => {
-  const userId = req.session?.user?.id;
-
   if (!req.session) {
-    res.clearCookie('cotiza_ya.sid');
-    return res.redirect('/login');
+    return res.status(200).json({ message: 'Logged out.' });
   }
 
   req.session.destroy((err) => {
     if (err) {
-      console.error(`[Cotizaciones Ya!] Failed to destroy session for user ID ${userId}:`, err);
       return next(err);
     }
-    res.clearCookie('cotiza_ya.sid');
-    console.log(`[Cotizaciones Ya!] User ID ${userId} logged out`);
-    return res.redirect('/login');
+
+    res.clearCookie('connect.sid');
+    return res.status(200).json({ message: 'Logged out.' });
   });
+});
+
+// Returns the currently authenticated user stored in the session.
+router.get('/me', (req, res) => {
+  if (!req.session?.user) {
+    return res.status(401).json({ error: 'Not authenticated.' });
+  }
+
+  return res.status(200).json({ user: req.session.user });
 });
 
 export default router;

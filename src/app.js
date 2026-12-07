@@ -1,5 +1,7 @@
+// Imports path and URL utilities for resolving directory paths in ES modules.
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// Imports Express, session middleware, PostgreSQL session store, and the shared database pool.
 import express from 'express';
 import session from 'express-session';
 import pgSession from 'connect-pg-simple';
@@ -9,72 +11,51 @@ import authRoutes from './routes/auth.routes.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PgStore = pgSession(session);
-const app = express();
+// Instantiates connect-pg-simple v10 directly and persists sessions in PostgreSQL.
+const store = new pgSession({
+  pool,
+  createTableIfMissing: true,
+});
 
-// Trust reverse proxy headers when deployed on Render
-if (process.env.NODE_ENV === 'production') {
+const app = express();
+const isProduction = process.env.NODE_ENV === 'production';
+
+// Trusts Render's reverse proxy so req.protocol and secure cookies work properly in production.
+if (isProduction) {
   app.set('trust proxy', 1);
 }
 
-// Configure EJS view engine and static assets
+// Configures EJS as the template engine and points to the views folder.
 app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, '..', 'views'));
-app.use(express.static(path.join(__dirname, '..', 'public')));
+app.set('views', path.join(__dirname, 'views'));
 
-// Parse URL-encoded form submissions and JSON bodies
-app.use(express.urlencoded({ extended: false }));
+// Parses URL-encoded form data, JSON payloads, and serves static assets.
+app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use(express.static(path.join(__dirname, 'public')));
 
-if (!process.env.SESSION_SECRET) {
-  console.warn('[Cotizaciones Ya!] SESSION_SECRET is not set; using temporary fallback secret');
-}
-
-// Persist sessions in PostgreSQL using the shared connection pool
 app.use(
   session({
-    store: new PgStore({
-      pool,
-      tableName: 'user_sessions',
-      createTableIfMissing: true
-    }),
-    name: 'cotiza_ya.sid',
-    secret: process.env.SESSION_SECRET || 'dev-only-secret-change-in-production',
+    store,
+    secret: process.env.SESSION_SECRET || 'dev-secret-change-me',
     resave: false,
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
       sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      maxAge: 1000 * 60 * 60 * 8
-    }
+      // Enforces HTTPS cookies only in production so local HTTP login testing still keeps the cookie.
+      secure: isProduction,
+    },
   })
 );
 
-// Mount authentication and health check routes
+// Mounts authentication routes.
 app.use(authRoutes);
 
-// Temporary root redirect until routes.js is wired up
-app.get('/', (req, res) => {
-  if (req.session?.user) {
-    return res.redirect('/dashboard');
-  }
-  return res.redirect('/login');
-});
-
-// 404 handler for unmatched routes
-app.use((req, res) => {
-  console.warn(`[Cotizaciones Ya!] Route not found: ${req.method} ${req.originalUrl}`);
-  return res.status(404).send('Not Found');
-});
-
-// Centralized error handler
+// Central error handler so unhandled route or middleware errors return a clean 500 response.
 app.use((err, req, res, next) => {
-  console.error('[Cotizaciones Ya!] Unhandled application error:', err);
-  if (res.headersSent) {
-    return next(err);
-  }
-  return res.status(500).send('Internal Server Error');
+  console.error(err);
+  res.status(500).send('Error interno del servidor');
 });
 
 export default app;
