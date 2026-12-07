@@ -16,5 +16,11 @@
   "bugs": {
     "url": "https://github.com/RosanaGarciap/cotizaciones-ya/issues"
   },
-  "homepage": "https://github.com/RosanaGarciap/cotizaciones-ya#readme"
+  "homepage": "https://github.com/RosanaGarciap/cotizaciones-ya#readme",
+  "dependencies": {
+    "bcrypt": "^6.0.0",
+    "connect-pg-simple": "^10.0.0",
+    "express-session": "^1.19.0",
+    "pg": "^8.23.1"
+  }
 }
