@@ -1,10 +1,9 @@
-import 'dotenv/config';
 import pg from 'pg';
 
 const { Pool } = pg;
 
 if (!process.env.DATABASE_URL) {
-  console.warn('[Cotizaciones Ya!] DATABASE_URL is not set in environment variables');
+  console.warn('[Cotizaciones Ya!] DATABASE_URL is not set in process.env');
 }
 
 const useSsl =
