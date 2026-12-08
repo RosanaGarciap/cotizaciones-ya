@@ -16,9 +16,21 @@ router.get('/login', (req, res) => {
   });
 });
 
-// Renders the register view (register.ejs) when navigating to GET /register.
+// Renders the company registration wizard view (register.ejs) when navigating to GET /register.
 router.get('/register', (req, res) => {
-  return res.render('register');
+  return res.render('register', {
+    title: 'Registro de empresa — Cotizaciones Ya!',
+    error: null,
+    catalog_items: '[]',
+    empresa_nombre: '',
+    rif: '',
+    categoria_empresa: '',
+    regente_nombre: '',
+    regente_cargo: '',
+    email: '',
+    instagram: '',
+    facebook: '',
+  });
 });
 
 // Creates a new user with a bcrypt-hashed password and opens a session.
