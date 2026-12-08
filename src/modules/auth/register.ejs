@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= typeof title !== 'undefined' ? title : 'Registro de empresa — Cotizaciones Ya!' %></title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <main class="auth-container">
+    <section class="auth-card auth-card--wizard" aria-labelledby="register-title">
+      <header class="auth-header">
+        <h1 id="register-title">Registra tu empresa</h1>
+        <p class="auth-subtitle">Completa ambos pasos para activar tu empresa y su catálogo inicial.</p>
+
+        <div class="wizard-meta">
+          <span id="step-label" class="wizard-step-text">Paso 1 de 2</span>
+          <div class="wizard-progress" aria-hidden="true">
+            <div id="step-progress-bar" class="wizard-progress__bar" style="width: 50%;"></div>
+          </div>
+        </div>
+      </header>
+
+      <% if (typeof error !== 'undefined' && error) { %>
+        <div id="server-error" class="auth-alert auth-alert--error" role="alert">
+          <%= error %>
+        </div>
+      <% } %>
+
+      <div id="client-error" class="auth-alert auth-alert--error" role="alert" style="display: none;"></div>
+
+      <form id="company-register-form" action="/register" method="POST" class="auth-form" novalidate>
+        <!-- Serialized JSON array of products/services added in Step 2 -->
+        <input
+          type="hidden"
+          id="catalog_items"
+          name="catalog_items"
+          value="<%= typeof catalog_items !== 'undefined' ? catalog_items : '[]' %>"
+        />
+
+        <!-- PASO 1: INFORMACIÓN DE LA EMPRESA, REDES Y ACCESO DEL REGENTE -->
+        <div id="step-1" class="wizard-step" data-step="1">
+          <fieldset class="form-section">
+            <legend>Información general de la empresa</legend>
+            <p class="section-help">Cuéntanos sobre tu negocio.</p>
+
+            <div class="form-group">
+              <label for="empresa_nombre">Nombre de la empresa</label>
+              <input
+                type="text"
+                id="empresa_nombre"
+                name="empresa_nombre"
+                value="<%= typeof empresa_nombre !== 'undefined' ? empresa_nombre : '' %>"
+                placeholder="Ej. Comercial Los Andes"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="rif">RIF jurídico / Identificación</label>
+              <input
+                type="text"
+                id="rif"
+                name="rif"
+                value="<%= typeof rif !== 'undefined' ? rif : '' %>"
+                placeholder="Ej. J-12345678-9"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="categoria_empresa">Categoría de la empresa</label>
+              <select id="categoria_empresa" name="categoria_empresa" required>
+                <option value="">Selecciona una categoría</option>
+                <option value="comercio" <%= typeof categoria_empresa !== 'undefined' && categoria_empresa === 'comercio' ? 'selected' : '' %>>Comercio y distribución</option>
+                <option value="servicios" <%= typeof categoria_empresa !== 'undefined' && categoria_empresa === 'servicios' ? 'selected' : '' %>>Servicios profesionales y técnicos</option>
+                <option value="alimentos" <%= typeof categoria_empresa !== 'undefined' && categoria_empresa === 'alimentos' ? 'selected' : '' %>>Alimentos y logística</option>
+                <option value="manufactura" <%= typeof categoria_empresa !== 'undefined' && categoria_empresa === 'manufactura' ? 'selected' : '' %>>Manufactura e insumos</option>
+                <option value="otros" <%= typeof categoria_empresa !== 'undefined' && categoria_empresa === 'otros' ? 'selected' : '' %>>Otros</option>
+              </select>
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Cuenta del regente y acceso</legend>
+            <p class="section-help">Datos del responsable de aprobar y administrar en la plataforma.</p>
+
+            <div class="form-group">
+              <label for="regente_nombre">Nombre del regente</label>
+              <input
+                type="text"
+                id="regente_nombre"
+                name="regente_nombre"
+                value="<%= typeof regente_nombre !== 'undefined' ? regente_nombre : '' %>"
+                placeholder="Nombre y apellido del regente"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="regente_cargo">Cargo</label>
+              <input
+                type="text"
+                id="regente_cargo"
+                name="regente_cargo"
+                value="<%= typeof regente_cargo !== 'undefined' ? regente_cargo : '' %>"
+                placeholder="Ej. Gerente General / Director"
+                required
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="email">Correo electrónico</label>
+              <input
+                type="email"
+                id="email"
+                name="email"
+                value="<%= typeof email !== 'undefined' ? email : '' %>"
+                placeholder="correo@tuempresa.com"
+                required
+                autocomplete="email"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="password">Contraseña</label>
+              <input
+                type="password"
+                id="password"
+                name="password"
+                placeholder="Crea una contraseña"
+                required
+                autocomplete="new-password"
+              />
+            </div>
+          </fieldset>
+
+          <fieldset class="form-section">
+            <legend>Conecta tus redes sociales</legend>
+            <p class="section-help">Opcional: indica dónde deseas anexar tu sistema de cotizaciones.</p>
+
+            <div class="form-group">
+              <label for="instagram">Instagram — Usuario o cuenta empresarial</label>
+              <input
+                type="text"
+                id="instagram"
+                name="instagram"
+                value="<%= typeof instagram !== 'undefined' ? instagram : '' %>"
+                placeholder="@tuempresa"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="facebook">Facebook — Nombre o enlace de tu página</label>
+              <input
+                type="text"
+                id="facebook"
+                name="facebook"
+                value="<%= typeof facebook !== 'undefined' ? facebook : '' %>"
+                placeholder="Nombre o enlace de tu página"
+              />
+            </div>
+          </fieldset>
+
+          <div class="wizard-actions">
+            <button type="button" id="btn-to-step-2" class="btn-primary">Continuar &rarr;</button>
+          </div>
+        </div>
+
+        <!-- PASO 2: CATÁLOGO INICIAL (MÍNIMO 1 PRODUCTO O SERVICIO, SIN IVA POR DEFECTO) -->
+        <div id="step-2" class="wizard-step" data-step="2" style="display: none;">
+          <div class="wizard-top-bar">
+            <button type="button" id="btn-back-to-step-1" class="btn-secondary">
+              &larr; Volver a información de la empresa
+            </button>
+          </div>
+
+          <fieldset class="form-section">
+            <legend>Catálogo de mi empresa</legend>
+            <p class="section-help">
+              Agrega al menos un producto o servicio para registrar tu empresa. Todo ítem inicial se registra sin IVA (0%) y podrás ajustarlo luego desde tu cuenta.
+            </p>
+
+            <div class="type-toggle" role="group" aria-label="Tipo de ítem">
+              <button type="button" id="type-producto" class="type-toggle__btn is-active" data-type="producto">
+                Producto
+              </button>
+              <button type="button" id="type-servicio" class="type-toggle__btn" data-type="servicio">
+                Servicio
+              </button>
+              <input type="hidden" id="item_tipo" name="item_tipo" value="producto" />
+            </div>
+
+            <div class="form-group">
+              <label for="item_nombre">Nombre del producto o servicio</label>
+              <input
+                type="text"
+                id="item_nombre"
+                placeholder="Nombre del producto o servicio"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="item_marca">Marca</label>
+              <input
+                type="text"
+                id="item_marca"
+                placeholder="Marca"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="item_fabricante">Empresa / Fabricante</label>
+              <input
+                type="text"
+                id="item_fabricante"
+                placeholder="Empresa fabricante o proveedora"
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="item_descripcion">Descripción</label>
+              <input
+                type="text"
+                id="item_descripcion"
+                placeholder="Ej. Instalación, mantenimiento, presentación..."
+              />
+            </div>
+
+            <div class="form-group">
+              <label for="item_precio">Precio</label>
+              <input
+                type="number"
+                id="item_precio"
+                min="0"
+                step="0.01"
+                placeholder="Ej. 25.00"
+              />
+            </div>
+
+            <button type="button" id="btn-add-item" class="btn-secondary">
+              + Agregar a la lista
+            </button>
+          </fieldset>
+
+          <section class="catalog-preview" aria-live="polite">
+            <h3>Lista de productos y servicios</h3>
+            <p id="catalog-empty-msg" class="catalog-empty">
+              Todavía no has agregado productos ni servicios. Debes agregar al menos 1 para continuar.
+            </p>
+            <ul id="catalog-list" class="catalog-list"></ul>
+            <p id="catalog-count" class="catalog-count">0 ítems agregados (sin IVA por defecto)</p>
+          </section>
+
+          <div class="wizard-actions">
+            <button type="submit" id="btn-submit-register" class="btn-primary">
+              Completar registro de empresa
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <footer class="auth-footer">
+        <p>¿Ya tienes cuenta? <a href="/login">Inicia sesión</a></p>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const form = document.getElementById('company-register-form');
+      const step1 = document.getElementById('step-1');
+      const step2 = document.getElementById('step-2');
+      const stepLabel = document.getElementById('step-label');
+      const progressBar = document.getElementById('step-progress-bar');
+      const clientError = document.getElementById('client-error');
+      const serverError = document.getElementById('server-error');
+
+      const btnToStep2 = document.getElementById('btn-to-step-2');
+      const btnBackToStep1 = document.getElementById('btn-back-to-step-1');
+
+      const btnProducto = document.getElementById('type-producto');
+      const btnServicio = document.getElementById('type-servicio');
+      const itemTipoInput = document.getElementById('item_tipo');
+
+      const itemNombre = document.getElementById('item_nombre');
+      const itemMarca = document.getElementById('item_marca');
+      const itemFabricante = document.getElementById('item_fabricante');
+      const itemDescripcion = document.getElementById('item_descripcion');
+      const itemPrecio = document.getElementById('item_precio');
+      const btnAddItem = document.getElementById('btn-add-item');
+
+      const catalogListEl = document.getElementById('catalog-list');
+      const catalogEmptyEl = document.getElementById('catalog-empty-msg');
+      const catalogCountEl = document.getElementById('catalog-count');
+      const catalogHiddenInput = document.getElementById('catalog_items');
+
+      let items = [];
+      try {
+        const parsed = JSON.parse(catalogHiddenInput.value || '[]');
+        if (Array.isArray(parsed)) items = parsed;
+      } catch (_) {
+        items = [];
+      }
+
+      function showError(msg) {
+        if (serverError) serverError.style.display = 'none';
+        clientError.textContent = msg;
+        clientError.style.display = 'block';
+        clientError.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      function clearError() {
+        clientError.textContent = '';
+        clientError.style.display = 'none';
+      }
+
+      function goToStep(stepNumber) {
+        clearError();
+        if (stepNumber === 2) {
+          step1.style.display = 'none';
+          step2.style.display = 'block';
+          stepLabel.textContent = 'Paso 2 de 2';
+          progressBar.style.width = '100%';
+          step2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          step2.style.display = 'none';
+          step1.style.display = 'block';
+          stepLabel.textContent = 'Paso 1 de 2';
+          progressBar.style.width = '50%';
+          step1.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+
+      function validateStep1() {
+        const step1Inputs = step1.querySelectorAll('input[required], select[required]');
+        for (const el of step1Inputs) {
+          if (!String(el.value || '').trim()) {
+            el.focus();
+            showError('Completa todos los campos obligatorios de la empresa y del regente antes de continuar.');
+            return false;
+          }
+        }
+        const emailVal = String(document.getElementById('email').value || '').trim();
+        if (!emailVal.includes('@')) {
+          document.getElementById('email').focus();
+          showError('Ingresa un correo electrónico válido.');
+          return false;
+        }
+        return true;
+      }
+
+      function setItemType(type) {
+        itemTipoInput.value = type;
+        if (type === 'producto') {
+          btnProducto.classList.add('is-active');
+          btnServicio.classList.remove('is-active');
+        } else {
+          btnServicio.classList.add('is-active');
+          btnProducto.classList.remove('is-active');
+        }
+      }
+
+      function renderItems() {
+        catalogHiddenInput.value = JSON.stringify(items);
+        catalogListEl.innerHTML = '';
+
+        if (items.length === 0) {
+          catalogEmptyEl.style.display = 'block';
+        } else {
+          catalogEmptyEl.style.display = 'none';
+          items.forEach((item, index) => {
+            const li = document.createElement('li');
+            li.className = 'catalog-list__item';
+
+            const info = document.createElement('span');
+            const extra = [item.marca, item.fabricante].filter(Boolean).join(' · ');
+            info.textContent = `[${item.tipo.toUpperCase()}] ${item.nombre}${extra ? ' (' + extra + ')' : ''} — $${Number(item.precio_unitario).toFixed(2)} (0% IVA)`;
+
+            const btnRemove = document.createElement('button');
+            btnRemove.type = 'button';
+            btnRemove.className = 'btn-remove-item';
+            btnRemove.textContent = 'Quitar';
+            btnRemove.addEventListener('click', () => {
+              items.splice(index, 1);
+              renderItems();
+            });
+
+            li.appendChild(info);
+            li.appendChild(btnRemove);
+            catalogListEl.appendChild(li);
+          });
+        }
+
+        catalogCountEl.textContent = `${items.length} ${items.length === 1 ? 'ítem agregado' : 'ítems agregados'} (sin IVA por defecto)`;
+      }
+
+      btnToStep2.addEventListener('click', () => {
+        if (validateStep1()) {
+          goToStep(2);
+        }
+      });
+
+      btnBackToStep1.addEventListener('click', () => {
+        goToStep(1);
+      });
+
+      btnProducto.addEventListener('click', () => setItemType('producto'));
+      btnServicio.addEventListener('click', () => setItemType('servicio'));
+
+      btnAddItem.addEventListener('click', () => {
+        clearError();
+        const nombre = String(itemNombre.value || '').trim();
+        const marca = String(itemMarca.value || '').trim();
+        const fabricante = String(itemFabricante.value || '').trim();
+        const descripcion = String(itemDescripcion.value || '').trim();
+        const precioRaw = String(itemPrecio.value || '').trim();
+        const precio = Number(precioRaw);
+
+        if (!nombre) {
+          itemNombre.focus();
+          showError('Indica el nombre del producto o servicio para agregarlo a la lista.');
+          return;
+        }
+
+        if (precioRaw === '' || Number.isNaN(precio) || precio < 0) {
+          itemPrecio.focus();
+          showError('Ingresa un precio válido (0 o mayor).');
+          return;
+        }
+
+        items.push({
+          tipo: itemTipoInput.value === 'servicio' ? 'servicio' : 'producto',
+          nombre,
+          marca,
+          fabricante,
+          descripcion,
+          precio_unitario: Number(precio.toFixed(2)),
+          iva_porcentaje: 0,
+        });
+
+        itemNombre.value = '';
+        itemMarca.value = '';
+        itemFabricante.value = '';
+        itemDescripcion.value = '';
+        itemPrecio.value = '';
+        itemNombre.focus();
+
+        renderItems();
+      });
+
+      form.addEventListener('submit', (e) => {
+        clearError();
+        if (!validateStep1()) {
+          e.preventDefault();
+          goToStep(1);
+          return;
+        }
+
+        if (!Array.isArray(items) || items.length < 1) {
+          e.preventDefault();
+          goToStep(2);
+          showError('Debes agregar al menos un producto o servicio antes de registrar la empresa.');
+          return;
+        }
+
+        catalogHiddenInput.value = JSON.stringify(items);
+      });
+
+      renderItems();
+    })();
+  </script>
+</body>
+</html>
