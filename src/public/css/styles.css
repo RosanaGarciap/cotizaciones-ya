@@ -1,3 +1,154 @@
+@import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap");
+@import url("https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css");
+:root {
+  --bs-body-font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  --bs-body-bg: #F4F6FA;
+  --bs-primary: #2459D3;
+  --bs-primary-rgb: 36, 89, 211;
+  --bs-success-rgb: 36, 180, 126;
+  --bs-warning-rgb: 243, 168, 71;
+  --bs-link-color-rgb: 36, 89, 211;
+}
+
+.btn {
+  min-height: 44px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.btn-sm {
+  min-height: 38px;
+}
+
+.btn-primary {
+  --bs-btn-bg: #2459D3;
+  --bs-btn-border-color: #2459D3;
+  --bs-btn-hover-bg: #173B83;
+  --bs-btn-hover-border-color: #173B83;
+  --bs-btn-active-bg: #173B83;
+  --bs-btn-active-border-color: #173B83;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: #2459D3;
+  --bs-btn-border-color: #2459D3;
+  --bs-btn-hover-bg: #2459D3;
+  --bs-btn-hover-border-color: #2459D3;
+  --bs-btn-active-bg: #2459D3;
+  --bs-btn-active-border-color: #2459D3;
+}
+
+.btn-check:checked + .btn-outline-secondary {
+  background: #2459D3;
+  border-color: #2459D3;
+  color: #fff;
+}
+
+.form-control, .form-select {
+  min-height: 44px;
+  border-radius: 999px;
+  padding-inline: 1rem;
+}
+
+textarea.form-control {
+  border-radius: 1rem;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: #2459D3;
+  box-shadow: 0 0 0 0.25rem rgba(36, 89, 211, 0.2);
+}
+
+.form-label {
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: #173B83;
+}
+
+.progress {
+  height: 6px;
+}
+
+.text-brand {
+  color: #173B83;
+}
+
+.app-card {
+  background: #fff;
+  border-radius: 1rem;
+  box-shadow: 0 0.25rem 1rem rgba(23, 59, 131, 0.08);
+}
+
+.auth-wrap {
+  max-width: 480px;
+  margin: 0 auto;
+}
+.auth-wrap.wide {
+  max-width: 760px;
+}
+
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 0.75rem;
+  background: #2459D3;
+  color: #fff;
+}
+
+.hero-img {
+  background: rgb(90.1862745098%, 91.9705882353%, 95.5392156863%);
+  border-radius: 1rem;
+  overflow: hidden;
+}
+.hero-img img {
+  object-fit: cover;
+}
+
+.sidebar {
+  width: 260px;
+  flex-shrink: 0;
+  align-self: flex-start;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: #fff;
+  padding: 1.25rem;
+}
+.sidebar .nav-link {
+  color: #173B83;
+  border-radius: 0.75rem;
+}
+.sidebar .nav-link.active {
+  background: rgba(36, 89, 211, 0.1);
+  color: #2459D3;
+  font-weight: 600;
+}
+
+.stat .num {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.stat i {
+  color: #2459D3;
+  font-size: 1.25rem;
+}
+
+.promo-preview {
+  background: rgba(243, 168, 71, 0.15);
+  border-left: 0.35rem solid #F3A847;
+  border-radius: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -21,11 +172,6 @@ body {
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   width: 100%;
   max-width: 380px;
-}
-
-h1 {
-  font-size: 1.5rem;
-  margin-bottom: 0.25rem;
 }
 
 .subtitle {
@@ -59,7 +205,6 @@ input {
   padding: 0.6rem 0.75rem;
   border: 1px solid #d1d5db;
   border-radius: 6px;
-  font-size: 0.95rem;
 }
 
 .btn-submit {
