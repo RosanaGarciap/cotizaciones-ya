@@ -57,6 +57,9 @@ app.use(
 );
 
 // Mounts authentication routes.
+app.get('/', (req, res) => {
+  return res.redirect('/login');
+});
 app.use(authRoutes);
 
 // Central error handler so unhandled route or middleware errors return a clean 500 response.

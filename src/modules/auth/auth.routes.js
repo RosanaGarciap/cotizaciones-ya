@@ -7,6 +7,15 @@ const router = Router();
 const ALLOWED_ROLES = new Set(['admin', 'regente', 'cotizador']);
 const SALT_ROUNDS = 10;
 
+// Renders the login view (login.ejs) when navigating to GET /login.
+router.get('/login', (req, res) => {
+  return res.render('login', {
+    title: 'Iniciar sesión — Cotizaciones Ya!',
+    error: null,
+    email: '',
+  });
+});
+
 // Creates a new user with a bcrypt-hashed password and opens a session.
 router.post('/register', async (req, res, next) => {
   try {
