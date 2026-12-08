@@ -1,9 +1,16 @@
 // Authentication, registration, and session routes for Cotizaciones Ya!
 import { Router } from 'express';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcrypt';
 import { pool } from '../../../db/pool.js';
 
 const router = Router();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+router.use('/auth/image', express.static(path.join(__dirname, 'image')));
+
 const SALT_ROUNDS = 10;
 
 function parseCatalogItems(rawValue) {
