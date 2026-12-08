@@ -4,15 +4,18 @@ import { fileURLToPath } from 'node:url';
 // Imports Express, session middleware, PostgreSQL session store, and the shared database pool.
 import express from 'express';
 import session from 'express-session';
-import pgSession from 'connect-pg-simple';
+import connectPgSimple from 'connect-pg-simple';
 import { pool } from './db/pool.js';
 import authRoutes from './routes/auth.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Instantiates connect-pg-simple v10 directly and persists sessions in PostgreSQL.
-const store = new pgSession({
+// Initializes connect-pg-simple with express-session and persists sessions in PostgreSQL.
+const PgSession = connectPgSimple(session);
+
+// Initializes connect-pg-simple with express-session and persists sessions in PostgreSQL.
+const store = new PgSession({
   pool,
   createTableIfMissing: true,
 });
