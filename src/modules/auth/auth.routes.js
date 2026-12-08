@@ -16,6 +16,11 @@ router.get('/login', (req, res) => {
   });
 });
 
+// Renders the register view (register.ejs) when navigating to GET /register.
+router.get('/register', (req, res) => {
+  return res.render('register');
+});
+
 // Creates a new user with a bcrypt-hashed password and opens a session.
 router.post('/register', async (req, res, next) => {
   try {
