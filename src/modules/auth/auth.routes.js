@@ -1,6 +1,4 @@
-// Authentication, registration, and session routes for Cotizaciones Ya!
-import 'express';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import bcrypt from 'bcrypt';
