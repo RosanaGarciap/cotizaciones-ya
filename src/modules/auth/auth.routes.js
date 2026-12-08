@@ -1,139 +1,91 @@
-// Imports Express router and bcrypt for password hashing and verification in ES modules.
+// Authentication, registration, and session routes for Cotizaciones Ya!
 import { Router } from 'express';
 import bcrypt from 'bcrypt';
 import { pool } from '../../../db/pool.js';
 
 const router = Router();
-const ALLOWED_ROLES = new Set(['admin', 'regente', 'cotizador']);
 const SALT_ROUNDS = 10;
 
-// Helper to re-render the company registration wizard preserving user inputs on validation errors.
-function renderRegisterWithError(res, statusCode, errorMessage, formData = {}) {
-  return res.status(statusCode).render('register', {
-    title: 'Registro de empresa — Cotizaciones Ya!',
-    error: errorMessage,
-    catalog_items: formData.catalog_items || '[]',
-    empresa_nombre: formData.empresa_nombre || '',
-    rif: formData.rif || '',
-    categoria_empresa: formData.categoria_empresa || '',
-    regente_nombre: formData.regente_nombre || '',
-    regente_cargo: formData.regente_cargo || '',
-    email: formData.email || '',
-    instagram: formData.instagram || '',
-    facebook: formData.facebook || '',
-  });
+function parseCatalogItems(rawValue) {
+  if (!rawValue) return [];
+  if (Array.isArray(rawValue)) return rawValue;
+  if (typeof rawValue === 'string') {
+    const parsed = JSON.parse(rawValue);
+    return Array.isArray(parsed) ? parsed : [];
+  }
+  return [];
 }
 
-// Renders the login view (login.ejs) when navigating to GET /login.
-router.get('/login', (req, res) => {
-  return res.render('login', {
-    title: 'Iniciar sesión — Cotizaciones Ya!',
-    error: null,
-    email: '',
-  });
-});
-
-// Renders the company registration wizard view (register.ejs) when navigating to GET /register.
+// GET /register
 router.get('/register', (req, res) => {
+  if (req.session?.user) {
+    return res.redirect(req.session.user.rol === 'admin' ? '/admin' : '/dashboard');
+  }
   return res.render('register', {
     title: 'Registro de empresa — Cotizaciones Ya!',
-    error: null,
-    catalog_items: '[]',
-    empresa_nombre: '',
-    rif: '',
-    categoria_empresa: '',
-    regente_nombre: '',
-    regente_cargo: '',
-    email: '',
-    instagram: '',
-    facebook: '',
   });
 });
 
-// Registers a new company, its regente user, and its initial tax-free catalog in a single transaction.
+// POST /register - Crea empresa, regente (bcrypt) e ítems iniciales en item_company -> producto/servicio
 router.post('/register', async (req, res, next) => {
-  const {
-    empresa_nombre,
-    rif,
-    categoria_empresa,
-    regente_nombre,
-    regente_cargo,
-    email,
-    password,
-    instagram,
-    facebook,
-    catalog_items,
-  } = req.body;
+  const empresaNombre = String(req.body.empresa_nombre || '').trim();
+  const rif = String(req.body.rif || '').trim().toUpperCase();
+  const categoriaEmpresa = String(req.body.categoria_empresa || '').trim();
+  const regenteNombre = String(req.body.regente_nombre || '').trim();
+  const regenteCargo = String(req.body.regente_cargo || '').trim();
+  const email = String(req.body.email || '').trim().toLowerCase();
+  const password = String(req.body.password || '');
+  const instagram = String(req.body.instagram || '').trim();
+  const facebook = String(req.body.facebook || '').trim();
+  const rawCatalogItems = req.body.catalog_items || '[]';
 
-  const cleanEmpresaNombre = String(empresa_nombre || '').trim();
-  const cleanRif = String(rif || '').trim().toUpperCase();
-  const cleanRegenteNombre = String(regente_nombre || '').trim();
-  const cleanEmail = String(email || '').trim().toLowerCase();
-  const rawPassword = String(password || '');
+  const renderFormError = (message, statusCode = 400) =>
+    res.status(statusCode).render('register', {
+      title: 'Registro de empresa — Cotizaciones Ya!',
+      error: message,
+      empresa_nombre: empresaNombre,
+      rif,
+      categoria_empresa: categoriaEmpresa,
+      regente_nombre: regenteNombre,
+      regente_cargo: regenteCargo,
+      email,
+      instagram,
+      facebook,
+      catalog_items: typeof rawCatalogItems === 'string' ? rawCatalogItems : JSON.stringify(rawCatalogItems),
+    });
 
-  // Validates required Step 1 company and regente fields.
-  if (!cleanEmpresaNombre || !cleanRif || !cleanRegenteNombre || !cleanEmail || !rawPassword) {
-    return renderRegisterWithError(
-      res,
-      400,
-      'Completa todos los campos obligatorios de la empresa y del regente.',
-      req.body
-    );
+  if (!empresaNombre || !rif || !regenteNombre || !email || !password) {
+    return renderFormError('Completa todos los campos obligatorios de la empresa y del regente.');
   }
 
-  // Parses and validates Step 2 catalog items (at least 1 item is mandatory).
   let parsedItems = [];
   try {
-    const candidate = typeof catalog_items === 'string' ? JSON.parse(catalog_items) : catalog_items;
-    if (Array.isArray(candidate)) {
-      parsedItems = candidate;
-    }
+    parsedItems = parseCatalogItems(rawCatalogItems);
   } catch (_) {
-    return renderRegisterWithError(
-      res,
-      400,
-      'El formato de la lista de productos y servicios no es válido.',
-      req.body
-    );
+    return renderFormError('El formato de los ítems del catálogo inicial no es válido.');
   }
 
-  if (parsedItems.length < 1) {
-    return renderRegisterWithError(
-      res,
-      400,
-      'Debes agregar al menos un producto o servicio antes de registrar la empresa.',
-      req.body
-    );
+  if (!Array.isArray(parsedItems) || parsedItems.length < 1) {
+    return renderFormError('Debes agregar al menos un producto o servicio para completar el registro.');
   }
 
-  const sanitizedItems = [];
+  const normalizedItems = [];
   for (const item of parsedItems) {
-    const itemNombre = String(item?.nombre || '').trim();
-    const itemTipo = item?.tipo === 'servicio' ? 'servicio' : 'producto';
-    const itemPrecio = Number(item?.precio_unitario);
-    const itemMarca = String(item?.marca || '').trim();
-    const itemFabricante = String(item?.fabricante || '').trim();
-    const itemDesc = String(item?.descripcion || '').trim();
+    const tipo = item?.tipo === 'servicio' ? 'servicio' : item?.tipo === 'producto' ? 'producto' : null;
+    const nombre = String(item?.nombre || '').trim();
+    const precio = Number(item?.precio_unitario);
 
-    if (!itemNombre || Number.isNaN(itemPrecio) || itemPrecio < 0) {
-      return renderRegisterWithError(
-        res,
-        400,
-        'Cada producto o servicio debe tener un nombre válido y un precio mayor o igual a 0.',
-        req.body
-      );
+    if (!tipo || !nombre || Number.isNaN(precio) || precio < 0) {
+      return renderFormError('Revisa el tipo, nombre y precio de cada ítem agregado en el catálogo.');
     }
 
-    const metadataParts = [];
-    if (itemMarca) metadataParts.push(`Marca: ${itemMarca}`);
-    if (itemFabricante) metadataParts.push(`Fabricante: ${itemFabricante}`);
-    if (itemDesc) metadataParts.push(itemDesc);
-
-    sanitizedItems.push({
-      tipo: itemTipo,
-      nombre: itemNombre.slice(0, 140),
-      descripcion: metadataParts.join(' | '),
-      precio_unitario: Number(itemPrecio.toFixed(2)),
+    normalizedItems.push({
+      tipo,
+      nombre,
+      marca: tipo === 'producto' ? String(item?.marca || '').trim() : '',
+      fabricante: tipo === 'producto' ? String(item?.fabricante || '').trim() : '',
+      descripcion: String(item?.descripcion || '').trim(),
+      precio_unitario: Number(precio.toFixed(2)),
     });
   }
 
@@ -142,111 +94,156 @@ router.post('/register', async (req, res, next) => {
   try {
     await client.query('BEGIN');
 
-    // Resolves the system default "Fee Free" (0% IVA) category so all initial items start tax-exempt.
-    const feeFreeResult = await client.query(
+    const existingRif = await client.query('SELECT id FROM empresas WHERE UPPER(rif) = $1 LIMIT 1', [rif]);
+    if (existingRif.rows[0]) {
+      await client.query('ROLLBACK');
+      return renderFormError('Ya existe una empresa registrada con ese RIF.', 409);
+    }
+
+    const existingEmail = await client.query('SELECT id FROM usuarios WHERE LOWER(email) = $1 LIMIT 1', [email]);
+    if (existingEmail.rows[0]) {
+      await client.query('ROLLBACK');
+      return renderFormError('Ya existe un usuario registrado con ese correo electrónico.', 409);
+    }
+
+    const empRes = await client.query(
+      `INSERT INTO empresas (nombre, rif, activa)
+       VALUES ($1, $2, TRUE)
+       RETURNING id, nombre`,
+      [empresaNombre, rif]
+    );
+    const empresaId = empRes.rows[0].id;
+
+    const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+    const userRes = await client.query(
+      `INSERT INTO usuarios (empresa_id, nombre, email, password_hash, rol, activo)
+       VALUES ($1, $2, $3, $4, 'regente', TRUE)
+       RETURNING id, empresa_id, nombre, email, rol`,
+      [empresaId, regenteNombre, email, passwordHash]
+    );
+    const regenteUser = userRes.rows[0];
+
+    const feeFreeRes = await client.query(
       `SELECT id FROM categorias
        WHERE es_sistema = TRUE OR LOWER(TRIM(titulo)) = 'fee free'
        ORDER BY id ASC
        LIMIT 1`
     );
-    const feeFreeCategoryId = feeFreeResult.rows[0]?.id || null;
+    let categoriaBaseId = feeFreeRes.rows[0]?.id;
 
-    // 1. Creates the company record.
-    const companyResult = await client.query(
-      `INSERT INTO empresas (nombre, rif, activa)
-       VALUES ($1, $2, TRUE)
-       RETURNING id, nombre, rif`,
-      [cleanEmpresaNombre.slice(0, 120), cleanRif.slice(0, 30)]
-    );
-    const createdCompany = companyResult.rows[0];
-
-    // 2. Creates the regente user linked to the new company.
-    const passwordHash = await bcrypt.hash(rawPassword, SALT_ROUNDS);
-    const userResult = await client.query(
-      `INSERT INTO usuarios (empresa_id, nombre, email, password_hash, rol, activo)
-       VALUES ($1, $2, $3, $4, 'regente', TRUE)
-       RETURNING id, empresa_id, nombre, email, rol`,
-      [createdCompany.id, cleanRegenteNombre.slice(0, 120), cleanEmail.slice(0, 160), passwordHash]
-    );
-    const createdUser = userResult.rows[0];
-
-    // 3. Inserts every initial product/service under "Fee Free" (0% IVA) already approved by the regente.
-    for (const item of sanitizedItems) {
-      await client.query(
-        `INSERT INTO productos (
-           empresa_id,
-           categoria_id,
-           creado_por,
-           revisado_por,
-           nombre,
-           descripcion,
-           tipo,
-           precio_unitario,
-           estado_aprobacion,
-           activo
-         )
-         VALUES ($1, $2, $3, $3, $4, $5, $6, $7, 'aprobado', TRUE)`,
-        [
-          createdCompany.id,
-          feeFreeCategoryId,
-          createdUser.id,
-          item.nombre,
-          item.descripcion,
-          item.tipo,
-          item.precio_unitario,
-        ]
+    if (!categoriaBaseId) {
+      const catInsert = await client.query(
+        `INSERT INTO categorias (empresa_id, titulo, descripcion, iva_porcentaje, es_sistema)
+         VALUES ($1, 'Fee Free', 'Categoría base sin IVA (0%)', 0.00, TRUE)
+         RETURNING id`,
+        [empresaId]
       );
+      categoriaBaseId = catInsert.rows[0].id;
+    }
+
+    for (const item of normalizedItems) {
+      const parentRes = await client.query(
+        `INSERT INTO item_company (empresa_id, tipo_item)
+         VALUES ($1, $2)
+         RETURNING item_id`,
+        [empresaId, item.tipo]
+      );
+      const itemId = parentRes.rows[0].item_id;
+
+      if (item.tipo === 'producto') {
+        await client.query(
+          `INSERT INTO producto (
+             item_id, categoria_id, creado_por, revisado_por,
+             nombre, marca, fabricante, descripcion, precio_unitario,
+             estado_aprobacion, activo
+           )
+           VALUES ($1, $2, $3, $3, $4, $5, $6, $7, $8, 'aprobado', TRUE)`,
+          [
+            itemId,
+            categoriaBaseId,
+            regenteUser.id,
+            item.nombre,
+            item.marca,
+            item.fabricante,
+            item.descripcion,
+            item.precio_unitario,
+          ]
+        );
+      } else {
+        await client.query(
+          `INSERT INTO servicio (
+             item_id, categoria_id, creado_por, revisado_por,
+             nombre, descripcion, precio_unitario,
+             estado_aprobacion, activo
+           )
+           VALUES ($1, $2, $3, $3, $4, $5, $6, 'aprobado', TRUE)`,
+          [
+            itemId,
+            categoriaBaseId,
+            regenteUser.id,
+            item.nombre,
+            item.descripcion,
+            item.precio_unitario,
+          ]
+        );
+      }
     }
 
     await client.query('COMMIT');
 
-    // Starts an authenticated session for the newly registered regente.
-    req.session.regenerate((err) => {
-      if (err) {
-        return next(err);
-      }
+    return req.session.regenerate((regenErr) => {
+      if (regenErr) return next(regenErr);
 
       req.session.user = {
-        id: createdUser.id,
-        empresa_id: createdUser.empresa_id,
-        nombre: createdUser.nombre,
-        email: createdUser.email,
-        rol: createdUser.rol,
+        id: regenteUser.id,
+        nombre: regenteUser.nombre,
+        email: regenteUser.email,
+        rol: regenteUser.rol,
+        empresa_id: empresaId,
+        empresa_nombre: empresaNombre,
       };
 
-      return res.redirect('/login');
+      return req.session.save((saveErr) => {
+        if (saveErr) return next(saveErr);
+        return res.redirect('/dashboard');
+      });
     });
   } catch (err) {
     await client.query('ROLLBACK');
-
-    // Handles PostgreSQL unique constraint violations (23505) on empresas.rif or usuarios.email.
     if (err.code === '23505') {
-      const detail = String(err.detail || '').toLowerCase();
-      const duplicateMsg = detail.includes('rif')
-        ? 'Ya existe una empresa registrada con ese RIF.'
-        : 'Ese correo electrónico ya está registrado.';
-
-      return renderRegisterWithError(res, 409, duplicateMsg, req.body);
+      return renderFormError('El RIF o correo electrónico ya está registrado.', 409);
     }
-
     return next(err);
   } finally {
     client.release();
   }
 });
 
-// Verifies user credentials against usuarios and starts an authenticated session.
+// GET /login
+router.get('/login', (req, res) => {
+  if (req.session?.user) {
+    return res.redirect(req.session.user.rol === 'admin' ? '/admin' : '/dashboard');
+  }
+  return res.render('login', {
+    title: 'Iniciar sesión — Cotizaciones Ya!',
+  });
+});
+
+// POST /login - Autenticación con bcrypt y creación de sesión
 router.post('/login', async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const password = String(req.body.password || '');
 
     if (!email || !password) {
-      return res.status(400).json({ error: 'email and password are required.' });
+      return res.status(400).render('login', {
+        title: 'Iniciar sesión — Cotizaciones Ya!',
+        error: 'Ingresa tu correo electrónico y contraseña.',
+        email,
+      });
     }
 
-    const normalizedEmail = String(email).trim().toLowerCase();
-
-    const { rows } = await pool.query(
+    const result = await pool.query(
       `SELECT
          u.id,
          u.empresa_id,
@@ -254,49 +251,58 @@ router.post('/login', async (req, res, next) => {
          u.email,
          u.password_hash,
          u.rol,
-         u.activo,
+         u.activo AS usuario_activo,
+         e.nombre AS empresa_nombre,
          e.activa AS empresa_activa
        FROM usuarios u
        LEFT JOIN empresas e ON e.id = u.empresa_id
        WHERE LOWER(u.email) = $1
        LIMIT 1`,
-      [normalizedEmail]
+      [email]
     );
 
-    const user = rows[0];
-    if (!user || !user.activo) {
-      return res.status(401).json({ error: 'Invalid credentials.' });
+    const user = result.rows[0];
+
+    if (!user || !user.usuario_activo) {
+      return res.status(401).render('login', {
+        title: 'Iniciar sesión — Cotizaciones Ya!',
+        error: 'Correo o contraseña incorrectos.',
+        email,
+      });
     }
 
-    if (user.empresa_id !== null && user.empresa_activa === false) {
-      return res.status(403).json({ error: 'Company account is inactive.' });
+    if (user.rol !== 'admin' && !user.empresa_activa) {
+      return res.status(403).render('login', {
+        title: 'Iniciar sesión — Cotizaciones Ya!',
+        error: 'La empresa asociada a esta cuenta se encuentra inactiva.',
+        email,
+      });
     }
 
-    const passwordMatches = await bcrypt.compare(String(password), user.password_hash);
+    const passwordMatches = await bcrypt.compare(password, user.password_hash);
     if (!passwordMatches) {
-      return res.status(401).json({ error: 'Invalid credentials.' });
+      return res.status(401).render('login', {
+        title: 'Iniciar sesión — Cotizaciones Ya!',
+        error: 'Correo o contraseña incorrectos.',
+        email,
+      });
     }
 
-    if (!ALLOWED_ROLES.has(user.rol)) {
-      return res.status(403).json({ error: 'Invalid user role.' });
-    }
-
-    req.session.regenerate((err) => {
-      if (err) {
-        return next(err);
-      }
+    return req.session.regenerate((regenErr) => {
+      if (regenErr) return next(regenErr);
 
       req.session.user = {
         id: user.id,
-        empresa_id: user.empresa_id,
         nombre: user.nombre,
         email: user.email,
         rol: user.rol,
+        empresa_id: user.empresa_id,
+        empresa_nombre: user.empresa_nombre || null,
       };
 
-      return res.status(200).json({
-        message: 'Authenticated successfully.',
-        user: req.session.user,
+      return req.session.save((saveErr) => {
+        if (saveErr) return next(saveErr);
+        return res.redirect(user.rol === 'admin' ? '/admin' : '/dashboard');
       });
     });
   } catch (err) {
@@ -304,29 +310,13 @@ router.post('/login', async (req, res, next) => {
   }
 });
 
-// Destroys the active session and clears the session cookie.
+// POST /logout
 router.post('/logout', (req, res, next) => {
-  if (!req.session) {
-    return res.status(200).json({ message: 'Logged out.' });
-  }
-
   req.session.destroy((err) => {
-    if (err) {
-      return next(err);
-    }
-
+    if (err) return next(err);
     res.clearCookie('connect.sid');
-    return res.status(200).json({ message: 'Logged out.' });
+    return res.redirect('/login');
   });
-});
-
-// Returns the currently authenticated user stored in the session.
-router.get('/me', (req, res) => {
-  if (!req.session?.user) {
-    return res.status(401).json({ error: 'Not authenticated.' });
-  }
-
-  return res.status(200).json({ user: req.session.user });
 });
 
 export default router;

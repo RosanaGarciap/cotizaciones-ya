@@ -192,30 +192,33 @@
             </div>
 
             <div class="form-group">
-              <label for="item_nombre">Nombre del producto o servicio</label>
+              <label id="label-item-nombre" for="item_nombre">Nombre del producto</label>
               <input
                 type="text"
                 id="item_nombre"
-                placeholder="Nombre del producto o servicio"
+                placeholder="Nombre del producto"
               />
             </div>
 
-            <div class="form-group">
-              <label for="item_marca">Marca</label>
-              <input
-                type="text"
-                id="item_marca"
-                placeholder="Marca"
-              />
-            </div>
+            <!-- Campos exclusivos de PRODUCTO -->
+            <div id="producto-fields">
+              <div class="form-group">
+                <label for="item_marca">Marca</label>
+                <input
+                  type="text"
+                  id="item_marca"
+                  placeholder="Marca"
+                />
+              </div>
 
-            <div class="form-group">
-              <label for="item_fabricante">Empresa / Fabricante</label>
-              <input
-                type="text"
-                id="item_fabricante"
-                placeholder="Empresa fabricante o proveedora"
-              />
+              <div class="form-group">
+                <label for="item_fabricante">Empresa / Fabricante</label>
+                <input
+                  type="text"
+                  id="item_fabricante"
+                  placeholder="Empresa fabricante o proveedora"
+                />
+              </div>
             </div>
 
             <div class="form-group">
@@ -283,6 +286,8 @@
       const btnServicio = document.getElementById('type-servicio');
       const itemTipoInput = document.getElementById('item_tipo');
 
+      const labelItemNombre = document.getElementById('label-item-nombre');
+      const productoFields = document.getElementById('producto-fields');
       const itemNombre = document.getElementById('item_nombre');
       const itemMarca = document.getElementById('item_marca');
       const itemFabricante = document.getElementById('item_fabricante');
@@ -351,13 +356,27 @@
       }
 
       function setItemType(type) {
-        itemTipoInput.value = type;
-        if (type === 'producto') {
+        const isProducto = type !== 'servicio';
+        itemTipoInput.value = isProducto ? 'producto' : 'servicio';
+
+        if (isProducto) {
           btnProducto.classList.add('is-active');
           btnServicio.classList.remove('is-active');
+          productoFields.style.display = 'block';
+          itemMarca.disabled = false;
+          itemFabricante.disabled = false;
+          labelItemNombre.textContent = 'Nombre del producto';
+          itemNombre.placeholder = 'Nombre del producto';
         } else {
           btnServicio.classList.add('is-active');
           btnProducto.classList.remove('is-active');
+          productoFields.style.display = 'none';
+          itemMarca.value = '';
+          itemFabricante.value = '';
+          itemMarca.disabled = true;
+          itemFabricante.disabled = true;
+          labelItemNombre.textContent = 'Nombre del servicio';
+          itemNombre.placeholder = 'Nombre del servicio';
         }
       }
 
@@ -374,7 +393,9 @@
             li.className = 'catalog-list__item';
 
             const info = document.createElement('span');
-            const extra = [item.marca, item.fabricante].filter(Boolean).join(' · ');
+            const extra = item.tipo === 'producto'
+              ? [item.marca, item.fabricante].filter(Boolean).join(' · ')
+              : '';
             info.textContent = `[${item.tipo.toUpperCase()}] ${item.nombre}${extra ? ' (' + extra + ')' : ''} — $${Number(item.precio_unitario).toFixed(2)} (0% IVA)`;
 
             const btnRemove = document.createElement('button');
@@ -410,16 +431,19 @@
 
       btnAddItem.addEventListener('click', () => {
         clearError();
+        const tipo = itemTipoInput.value === 'servicio' ? 'servicio' : 'producto';
         const nombre = String(itemNombre.value || '').trim();
-        const marca = String(itemMarca.value || '').trim();
-        const fabricante = String(itemFabricante.value || '').trim();
+        const marca = tipo === 'producto' ? String(itemMarca.value || '').trim() : '';
+        const fabricante = tipo === 'producto' ? String(itemFabricante.value || '').trim() : '';
         const descripcion = String(itemDescripcion.value || '').trim();
         const precioRaw = String(itemPrecio.value || '').trim();
         const precio = Number(precioRaw);
 
         if (!nombre) {
           itemNombre.focus();
-          showError('Indica el nombre del producto o servicio para agregarlo a la lista.');
+          showError(tipo === 'producto'
+            ? 'Indica el nombre del producto para agregarlo a la lista.'
+            : 'Indica el nombre del servicio para agregarlo a la lista.');
           return;
         }
 
@@ -430,7 +454,7 @@
         }
 
         items.push({
-          tipo: itemTipoInput.value === 'servicio' ? 'servicio' : 'producto',
+          tipo,
           nombre,
           marca,
           fabricante,
@@ -467,6 +491,7 @@
         catalogHiddenInput.value = JSON.stringify(items);
       });
 
+      setItemType('producto');
       renderItems();
     })();
   </script>
