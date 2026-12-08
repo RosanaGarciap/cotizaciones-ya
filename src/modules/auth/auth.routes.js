@@ -1,7 +1,7 @@
 // Imports Express router and bcrypt for password hashing and verification in ES modules.
 import { Router } from 'express';
 import bcrypt from 'bcrypt';
-import { pool } from '../db/pool.js';
+import { pool } from '../../../db/pool.js';
 
 const router = Router();
 const ALLOWED_ROLES = new Set(['admin', 'regente', 'cotizador']);

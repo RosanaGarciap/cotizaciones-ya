@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
-import { pool } from './db/pool.js';
-import authRoutes from './routes/auth.routes.js';
+import { pool } from '../db/pool.js';
+import authRoutes from './modules/auth/auth.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,7 +30,11 @@ if (isProduction) {
 
 // Configures EJS as the template engine and points to the views folder.
 app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
+app.set('views',[
+    path.join(__dirname, 'modules', 'home'),
+    path.join(__dirname, 'modules', 'auth'),
+    path.join(__dirname, 'modules', 'dashboard')
+] );
 
 // Parses URL-encoded form data, JSON payloads, and serves static assets.
 app.use(express.urlencoded({ extended: true }));
