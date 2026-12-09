@@ -7,6 +7,7 @@ import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
 import { pool } from '../db/pool.js';
 import authRoutes from './modules/auth/auth.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -61,6 +62,7 @@ app.get('/', (req, res) => {
   return res.redirect('/login');
 });
 app.use(authRoutes);
+app.use(dashboardRoutes);
 
 // Central error handler so unhandled route or middleware errors return a clean 500 response.
 app.use((err, req, res, next) => {
