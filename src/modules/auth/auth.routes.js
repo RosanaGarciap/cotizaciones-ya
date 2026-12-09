@@ -64,6 +64,15 @@ router.post('/register', async (req, res, next) => {
     return renderFormError('Completa todos los campos obligatorios de la empresa y del regente.');
   }
 
+  if (!empresaNombre || !rif || !regenteNombre || !email || !password) {
+    return renderFormError('Completa todos los campos obligatorios de la empresa y del regente.');
+  }
+
+  const normalizedRifForCheck = rif.replace(/-/g, '');
+  if (!RIF_REGEX.test(normalizedRifForCheck)) {
+    return renderFormError('Ingresa un RIF válido (ejemplo: J-12345678-9).');
+  }
+
   let parsedItems = [];
   try {
     parsedItems = parseCatalogItems(rawCatalogItems);
