@@ -12,7 +12,7 @@ function normalizeSlug(str) {
     .replace(/^-|-$/g, '');
 }
 
-async function fetchItems({ isSuperuser, empresaId }) {
+async function fetchItems({ isSuperuser, empresaId, search = '', tipo = '', empresaFiltro = '' }) {
   const baseQuery = `
     SELECT
       ic.item_id AS id,
@@ -35,15 +35,40 @@ async function fetchItems({ isSuperuser, empresaId }) {
     LEFT JOIN servicio s ON ic.tipo_item = 'servicio' AND s.item_id = ic.item_id
   `;
 
-  if (isSuperuser) {
-    const res = await pool.query(`${baseQuery} ORDER BY ic.item_id DESC`);
-    return res.rows;
+  const conditions = [];
+  const params = [];
+
+  // Regente / Cotizador siempre restringido a su empresa
+  if (!isSuperuser) {
+    params.push(empresaId);
+    conditions.push(`ic.empresa_id = $${params.length}`);
+  } else if (empresaFiltro && empresaFiltro.toLowerCase() !== 'todas') {
+    params.push(empresaFiltro);
+    conditions.push(`LOWER(e.nombre) = LOWER($${params.length})`);
   }
 
-  const res = await pool.query(
-    `${baseQuery} WHERE ic.empresa_id = $1 ORDER BY ic.item_id DESC`,
-    [empresaId]
-  );
+  // Filtro por tipo (Producto / Servicio)
+  const tipoNorm = String(tipo || '').trim().toLowerCase();
+  if (tipoNorm === 'producto' || tipoNorm === 'servicio') {
+    params.push(tipoNorm);
+    conditions.push(`LOWER(ic.tipo_item) = $${params.length}`);
+  }
+
+  // Filtro por texto (nombre, marca, fabricante o descripción)
+  const q = String(search || '').trim();
+  if (q) {
+    params.push(`%${q}%`);
+    const idx = params.length;
+    conditions.push(`(
+      COALESCE(p.nombre, s.nombre, '') ILIKE $${idx}
+      OR COALESCE(p.marca, '') ILIKE $${idx}
+      OR COALESCE(p.fabricante, '') ILIKE $${idx}
+      OR COALESCE(p.descripcion, s.descripcion, '') ILIKE $${idx}
+    )`);
+  }
+
+  const whereClause = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : '';
+  const res = await pool.query(`${baseQuery}${whereClause} ORDER BY ic.item_id DESC`, params);
   return res.rows;
 }
 
@@ -52,6 +77,10 @@ export async function renderItemsPage(req, res, next) {
     const sessionUser = req.session.user;
     const isSuperuser = isAdminRole(sessionUser.rol);
     const paramEmpresa = req.params.empresa;
+    const search = String(req.query.q || req.query.search || '').trim();
+    const tipo = String(req.query.tipo || '').trim();
+    const empresaFiltro = String(req.query.empresa || '').trim();
+
 
     // Si es admin/superusuario y entra a /items/:empresa (distinto de global), redirige a /items/global
     if (isSuperuser && paramEmpresa && paramEmpresa.toLowerCase() !== 'global') {
@@ -67,6 +96,9 @@ export async function renderItemsPage(req, res, next) {
     const items = await fetchItems({
       isSuperuser,
       empresaId: sessionUser.empresa_id,
+      search,
+      tipo,
+      empresaFiltro,
     });
 
     let empresas = [];
