@@ -13,7 +13,8 @@
     const rol = String(currentUser.rol || '').toLowerCase();
     const isSuperuser = rol === 'superusuario' || rol === 'admin';
     const isCotizador = rol === 'cotizador';
-    const canViewItemsTable = !isCotizador;
+    const isRegente = rol === 'regente';
+    const canViewItemsTable = isCotizador || isRegente || isSuperuser;
 
     const s = typeof stats !== 'undefined' && stats ? stats : {};
     const productosServiciosCount = Number(s.productosServicios ?? 0);
