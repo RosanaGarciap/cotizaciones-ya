@@ -184,6 +184,63 @@ export async function createItem(req, res, next) {
   }
 }
 
+export async function editItem(req, res, next) {
+  try {
+    const sessionUser = req.session.user;
+    const rol = String(sessionUser.rol || '').toLowerCase();
+    if (rol !== 'regente' && !isAdminRole(rol)) {
+      return res.status(403).send('No autorizado para editar ítems.');
+    }
+
+    const itemId = Number(req.params.id);
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
+    }
+
+    const icRes = await pool.query(
+      'SELECT empresa_id, tipo_item FROM item_company WHERE item_id = $1',
+      [itemId]
+    );
+    const ic = icRes.rows[0];
+    if (!ic) {
+      return res.status(404).redirect(req.get('Referrer') || '/dashboard/resume');
+    }
+
+    if (!isAdminRole(rol) && ic.empresa_id !== sessionUser.empresa_id) {
+      return res.status(403).send('No puedes editar ítems de otra empresa.');
+    }
+
+    const nombre = String(req.body.nombre || '').trim();
+    const marca = String(req.body.marca || '').trim();
+    const fabricante = String(req.body.fabricante || '').trim();
+    const precio = Number(req.body.precio);
+
+    if (!nombre || Number.isNaN(precio) || precio < 0) {
+      return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
+    }
+
+    if (ic.tipo_item === 'servicio') {
+      await pool.query(
+        `UPDATE servicio
+         SET nombre = $1, precio_unitario = $2, revisado_por = $3
+         WHERE item_id = $4`,
+        [nombre, Number(precio.toFixed(2)), sessionUser.id, itemId]
+      );
+    } else {
+      await pool.query(
+        `UPDATE producto
+         SET nombre = $1, marca = $2, fabricante = $3, precio_unitario = $4, revisado_por = $5
+         WHERE item_id = $6`,
+        [nombre, marca, fabricante, Number(precio.toFixed(2)), sessionUser.id, itemId]
+      );
+    }
+
+    return res.redirect(req.get('Referrer') || '/dashboard/resume');
+  } catch (err) {
+    return next(err);
+  }
+}
+
 export async function approveItem(req, res, next) {
   try {
     const sessionUser = req.session.user;

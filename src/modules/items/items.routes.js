@@ -2,8 +2,8 @@ import { Router } from 'express';
 import {
   renderItemsPage,
   createItem,
-  approveItem,
   editItem,
+  approveItem,
   toggleBlockItem,
   deleteItem,
 } from './items.controller.js';
