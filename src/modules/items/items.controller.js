@@ -171,7 +171,7 @@ export async function createItem(req, res, next) {
     }
 
     const empresaId = sessionUser.empresa_id;
-    const estadoAprobacion = 'pendiente';
+    const estadoAprobacion = 'pendiente_creacion';
 
     await client.query('BEGIN');
 
