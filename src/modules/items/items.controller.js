@@ -208,7 +208,7 @@ export async function createItem(req, res, next) {
            nombre, marca, fabricante, descripcion, precio_unitario,
            estado_aprobacion, activo
          )
-         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, TRUE)`,
+         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, false)`,
         [
           itemId,
           categoriaId,
@@ -228,7 +228,7 @@ export async function createItem(req, res, next) {
            nombre, descripcion, precio_unitario,
            estado_aprobacion, activo
          )
-         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, TRUE)`,
+         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, false)`,
         [
           itemId,
           categoriaId,
@@ -289,7 +289,7 @@ export async function editItem(req, res, next) {
       return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
     }
 
-    const nextEstado = rol === 'cotizador' ? 'pendiente' : 'aprobado';
+    const nextEstado = rol === 'cotizador' ? 'pendiente_creacion' : 'aprobado';
     const nextRevisor = rol === 'cotizador' ? null : sessionUser.id;
 
     if (ic.tipo_item === 'servicio') {

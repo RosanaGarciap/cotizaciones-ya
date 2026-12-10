@@ -97,7 +97,7 @@
         descripcion: 'Venta al detal',
         precio: 4.50,
         activo: true,
-        estado_aprobacion: 'pendiente'
+        estado_aprobacion: 'pendiente_creacion'
       }
     ];
 
@@ -370,8 +370,9 @@
             <tbody id="itemsTableBody">
               <% itemsList.forEach((item) => {
                 const isProd = String(item.tipo).toLowerCase() === 'producto';
-                const isActive = item.activo !== false;
-                const isPending = String(item.estado_aprobacion || '').toLowerCase() === 'pendiente';
+                const isActive = item.activo === true;
+                const estadoNorm = String(item.estado_aprobacion || '').toLowerCase().trim();
+                const isPending = estadoNorm === 'pendiente' || estadoNorm.startsWith('pendiente_');
                 const formattedPrice = Number(item.precio || 0).toFixed(2).replace('.', ',') + ' USD';
               %>
                 <tr
@@ -394,10 +395,10 @@
                   <td><%= item.descripcion || '-' %></td>
                   <td class="text-nowrap"><%= formattedPrice %></td>
                   <td class="text-nowrap">
-                    <% if (!isActive) { %>
-                      <span class="badge rounded-pill text-bg-danger">Bloqueado</span>
-                    <% } else if (isPending) { %>
+                    <% if (isPending) { %>
                       <span class="badge rounded-pill text-bg-warning text-dark">Pendiente</span>
+                    <% } else if (!isActive) { %>
+                      <span class="badge rounded-pill text-bg-danger">Bloqueado</span>
                     <% } else { %>
                       <span class="badge rounded-pill text-bg-success bg-opacity-10 text-success">Activo</span>
                     <% } %>
@@ -409,9 +410,17 @@
                           Aprobar
                         </button>
                       </form>
-                    <% } %>
-
-                    <% if (canBlockItem) { %>
+                      <form
+                        method="POST"
+                        action="<%= baseRoute %>/<%= item.id %>/delete"
+                        class="d-inline"
+                        onsubmit="return confirm('¿Rechazar y eliminar este ítem pendiente?');"
+                      >
+                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                          Rechazar
+                        </button>
+                      </form>
+                    <% } else if (canBlockItem) { %>
                       <button
                         type="button"
                         class="btn <%= isActive ? 'btn-outline-warning text-dark' : 'btn-outline-success' %> btn-sm rounded-pill px-3 btn-edit-item"
@@ -426,7 +435,7 @@
                       >
                         <%= isActive ? 'Bloquear' : 'Desbloquear' %>
                       </button>
-                    <% } else if (isRegente || isCotizador) { %>
+                    <% } else if (isRegente) { %>
                       <button
                         type="button"
                         class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-item"
@@ -443,7 +452,7 @@
                       </button>
                     <% } %>
 
-                    <% if (canDeleteItem) { %>
+                    <% if (isCotizador && canDeleteItem) { %>
                       <form
                         method="POST"
                         action="<%= baseRoute %>/<%= item.id %>/delete"
@@ -506,7 +515,7 @@
           const empresa = btn.dataset.empresa || '';
           const tipo = btn.dataset.tipo || 'Producto';
           const esProducto = tipo.toLowerCase() === 'producto';
-          const activoActual = btn.dataset.activo !== 'false';
+          const activoActual = btn.dataset.activo === 'true';
           const nuevoEstadoActivo = isSuperuser ? !activoActual : activoActual;
 
           editItemId.value = id;
@@ -551,36 +560,4 @@
       const filterTipoSelect = document.getElementById('filterTipoSelect');
       const searchBtn = document.getElementById('searchItemBtn');
       const noResultsRow = document.getElementById('noFilterResultsRow');
-      const rows = Array.from(document.querySelectorAll('#itemsTableBody tr:not(#noFilterResultsRow)'));
-
-      function applyFilters() {
-        const q = normalizeText(searchInput?.value);
-        const emp = normalizeText(filterEmpresaSelect?.value) || 'todas';
-        const tipo = normalizeText(filterTipoSelect?.value) || 'todos';
-        let visibleCount = 0;
-
-        rows.forEach((row) => {
-          const rowTipo = normalizeText(row.dataset.tipo);
-          const rowEmpresa = normalizeText(row.dataset.empresa);
-          const haystack = normalizeText(row.dataset.search);
-
-          const matchesEmpresa = emp === 'todas' || rowEmpresa === emp;
-          const matchesTipo = tipo === 'todos' || rowTipo === tipo;
-          const matchesQuery = !q || haystack.includes(q);
-
-          const isMatch = matchesEmpresa && matchesTipo && matchesQuery;
-          row.classList.toggle('d-none', !isMatch);
-          if (isMatch) visibleCount += 1;
-        });
-
-        noResultsRow?.classList.toggle('d-none', visibleCount > 0);
-      }
-
-      searchBtn?.addEventListener('click', applyFilters);
-      searchInput?.addEventListener('input', applyFilters);
-      filterEmpresaSelect?.addEventListener('change', applyFilters);
-      filterTipoSelect?.addEventListener('change', applyFilters);
-    })();
-  </script>
-</body>
-</html>
+      const rows = Array.from(document.querySelectorAll('#itemsTableBody tr:not(#noFilterResultsRow
