@@ -1,4 +1,4 @@
-import { pool } from '../../db/pool.js';
+import { pool } from '../../../db/pool.js';
 function isAdminRole(rol) {
   const r = String(rol || '').toLowerCase();
   return r === 'superusuario' || r === 'admin';
