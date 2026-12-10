@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { pool } from '../../../db/pool.js';
+import { logoutUser } from './dashboard.controller.js';
 
 const router = Router();
 
@@ -112,4 +113,6 @@ router.get('/dashboard/resume', requireAuth, async (req, res, next) => {
   }
 });
 
+router.post('/logout', logoutUser);
+router.get('/logout', logoutUser);
 export default router;
