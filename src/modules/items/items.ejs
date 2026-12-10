@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= typeof title !== 'undefined' ? title : 'Mis productos y servicios | Cotizaciones Ya!' %></title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/css/styles.css" rel="stylesheet">
+  <style>
+    .items-scroll-box {
+      max-height: 360px;
+      overflow: auto;
+    }
+    .items-scroll-box thead th {
+      position: sticky;
+      top: 0;
+      background: #fff;
+      z-index: 2;
+    }
+    .pill-input {
+      border-radius: 999px;
+      padding: 0.65rem 1.1rem;
+    }
+    .btn-save-pill {
+      border-radius: 999px;
+      background-color: #0b0d12;
+      color: #fff;
+      border: none;
+      padding: 0.65rem 1.25rem;
+      font-weight: 600;
+    }
+    .btn-save-pill:hover {
+      background-color: #1f2430;
+      color: #fff;
+    }
+    .btn-cancel-pill {
+      border-radius: 999px;
+      background-color: #fff;
+      color: #5c6370;
+      border: 1px solid #dfe3ea;
+      padding: 0.65rem 1.25rem;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <%
+    const currentUser = typeof user !== 'undefined' && user ? user : {};
+    const rol = String(currentUser.rol || '').toLowerCase();
+    const isSuperuser = rol === 'superusuario' || rol === 'admin';
+    const isRegente = rol === 'regente';
+    const isCotizador = rol === 'cotizador';
+
+    const canCreateItem = isCotizador || isRegente || isSuperuser;
+    const canDeleteItem = isCotizador || isRegente || isSuperuser;
+    const canApproveItem = isRegente || isSuperuser;
+    const canBlockItem = isSuperuser;
+
+    const itemsList = Array.isArray(items) && items.length ? items : [
+      {
+        id: 1,
+        empresa: 'Soluciones Técnicas del Sur S.A.',
+        tipo: 'Producto',
+        nombre: 'Aire acondicionado split 12.000 BTU',
+        marca: 'Samsung',
+        fabricante: 'Samsung Electronics',
+        descripcion: 'Venta con instalación incluida',
+        precio: 480.00,
+        activo: true,
+        estado_aprobacion: 'aprobado'
+      },
+      {
+        id: 2,
+        empresa: 'Soluciones Técnicas del Sur S.A.',
+        tipo: 'Servicio',
+        nombre: 'Mantenimiento de aire acondicionado',
+        marca: '-',
+        fabricante: '-',
+        descripcion: 'Limpieza y revisión general',
+        precio: 25.00,
+        activo: true,
+        estado_aprobacion: 'aprobado'
+      },
+      {
+        id: 3,
+        empresa: 'Comercializadora Andina C.A.',
+        tipo: 'Producto',
+        nombre: 'Lámpara LED 18W',
+        marca: 'Philips',
+        fabricante: 'Signify',
+        descripcion: 'Venta al detal',
+        precio: 4.50,
+        activo: true,
+        estado_aprobacion: 'pendiente'
+      }
+    ];
+
+    const empresasOptions = Array.isArray(empresas) && empresas.length
+      ? empresas
+      : [...new Set(itemsList.map((i) => i.empresa).filter(Boolean))];
+
+    const baseRoute = typeof actionBase !== 'undefined' && actionBase
+      ? actionBase
+      : (isSuperuser ? '/items/global' : `/items/${encodeURIComponent(currentUser.empresa_nombre || 'empresa')}`);
+  %>
+
+  <div class="app-shell d-lg-flex">
+    <!-- Barra lateral -->
+    <aside class="sidebar d-none d-lg-block">
+      <p class="text-brand fw-bold fs-5 mb-4">
+        <i class="bi bi-file-earmark-text me-2"></i>Cotizaciones Ya!
+      </p>
+      <nav class="nav flex-column gap-1">
+        <a class="nav-link" href="/dashboard/resume">
+          <i class="bi bi-grid me-2"></i>Resumen general
+        </a>
+        <a class="nav-link active" href="<%= baseRoute %>">
+          <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
+        </a>
+        <a class="nav-link" href="#">
+          <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
+        </a>
+        <span class="nav-link disabled d-flex justify-content-between align-items-center opacity-75" aria-disabled="true">
+          <span><i class="bi bi-megaphone me-2"></i>Ofertas y promociones</span>
+          <span class="badge rounded-pill text-bg-light border text-secondary fw-normal" style="font-size: 0.7rem;">
+            Próximamente
+          </span>
+        </span>
+        <a class="nav-link" href="#">
+          <i class="bi bi-chat-dots me-2"></i>Personalizar mensajes
+        </a>
+        <% if (isSuperuser) { %>
+          <a class="nav-link" href="#">
+            <i class="bi bi-building me-2"></i>Empresas registradas
+          </a>
+        <% } else { %>
+          <a class="nav-link" href="#">
+            <i class="bi bi-building me-2"></i>Datos de mi empresa
+          </a>
+        <% } %>
+        <a class="nav-link" href="#">
+          <i class="bi bi-gear me-2"></i>Configuración
+        </a>
+      </nav>
+    </aside>
+
+    <!-- Contenido principal -->
+    <main class="flex-grow-1 p-3 p-lg-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h1 class="h5 text-brand mb-0">
+            <%= isSuperuser ? 'Catálogo global de productos y servicios' : 'Mis productos y servicios' %>
+          </h1>
+          <% if (isCotizador) { %>
+            <small class="text-secondary">Crea o elimina ítems; el regente aprobará los nuevos registros.</small>
+          <% } else if (isSuperuser) { %>
+            <small class="text-secondary">Filtra por empresa, marca o fabricante y bloquea ítems para auditoría.</small>
+          <% } %>
+        </div>
+        <% if (typeof empresaNombre !== 'undefined' && empresaNombre && !isSuperuser) { %>
+          <span class="badge rounded-pill text-bg-light border text-secondary"><%= empresaNombre %></span>
+        <% } %>
+      </div>
+
+      <!-- Agregar producto o servicio (cotizador / regente / admin) -->
+      <% if (canCreateItem) { %>
+        <div class="app-card p-3 mb-3">
+          <button
+            class="btn btn-link text-decoration-none text-brand fw-semibold p-0 d-flex align-items-center gap-2"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#collapseAddItem"
+            aria-expanded="false"
+            aria-controls="collapseAddItem"
+          >
+            <span class="small">▸</span>
+            <i class="bi bi-plus-circle"></i>
+            <span>Agregar producto o servicio</span>
+          </button>
+
+          <div class="collapse mt-3" id="collapseAddItem">
+            <form method="POST" action="<%= baseRoute %>/add" class="row g-3">
+              <div class="col-12 col-md-3">
+                <label class="form-label small text-secondary">Tipo</label>
+                <select name="tipo" id="addTipo" class="form-select pill-input" required>
+                  <option value="Producto">Producto</option>
+                  <option value="Servicio">Servicio</option>
+                </select>
+              </div>
+              <div class="col-12 col-md-5">
+                <label class="form-label small text-secondary">Nombre</label>
+                <input type="text" name="nombre" class="form-control pill-input" placeholder="Ej. Taladro inalámbrico" required>
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label small text-secondary">Precio (USD)</label>
+                <input type="number" step="0.01" min="0" name="precio" class="form-control pill-input" placeholder="0.00" required>
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label small text-secondary">Marca</label>
+                <input type="text" name="marca" class="form-control pill-input" placeholder="Ej. Bosch">
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label small text-secondary">Fabricante</label>
+                <input type="text" name="fabricante" class="form-control pill-input" placeholder="Ej. Bosch GmbH">
+              </div>
+              <div class="col-12 col-md-4">
+                <label class="form-label small text-secondary">Descripción</label>
+                <input type="text" name="descripcion" class="form-control pill-input" placeholder="Detalle corto">
+              </div>
+              <div class="col-12 d-flex justify-content-end gap-2">
+                <button type="submit" class="btn btn-primary rounded-pill px-4">
+                  <%= isCotizador ? 'Enviar para aprobación del regente' : 'Guardar ítem' %>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      <% } %>
+
+      <!-- Editor / Auditoría oculto: solo se abre al pulsar "Editar" o "Bloquear / Auditar" -->
+      <section id="editItemPanel" class="app-card p-4 mb-3 d-none" aria-live="polite">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div class="d-flex align-items-center gap-2">
+            <span id="editTipoBadge" class="badge rounded-pill text-bg-primary bg-opacity-10 text-primary px-3 py-2">
+              Producto
+            </span>
+            <span id="editIdLabel" class="small text-secondary">ID: 1</span>
+            <span id="editEmpresaBadge" class="small text-secondary"></span>
+          </div>
+          <span id="editEstadoBadge" class="badge rounded-pill text-bg-success bg-opacity-10 text-success px-3 py-2">
+            Activo
+          </span>
+        </div>
+
+        <form id="editItemForm" method="POST" action="">
+          <input type="hidden" name="id" id="editItemId">
+          <input type="hidden" name="tipo" id="editItemTipo">
+          <input type="hidden" name="activo" id="editItemActivo">
+
+          <div class="mb-3">
+            <label for="editNombre" class="form-label small text-secondary mb-1">Nombre</label>
+            <input type="text" id="editNombre" name="nombre" class="form-control pill-input" <%= isSuperuser ? 'readonly' : 'required' %>>
+          </div>
+
+          <div class="mb-3" id="editMarcaGroup">
+            <label for="editMarca" class="form-label small text-secondary mb-1">Marca</label>
+            <input type="text" id="editMarca" name="marca" class="form-control pill-input" <%= isSuperuser ? 'readonly' : '' %>>
+          </div>
+
+          <div class="mb-3" id="editFabricanteGroup">
+            <label for="editFabricante" class="form-label small text-secondary mb-1">Fabricante</label>
+            <input type="text" id="editFabricante" name="fabricante" class="form-control pill-input" <%= isSuperuser ? 'readonly' : '' %>>
+          </div>
+
+          <div class="mb-3">
+            <label for="editPrecio" class="form-label small text-secondary mb-1">Precio</label>
+            <input type="number" step="0.01" min="0" id="editPrecio" name="precio" class="form-control pill-input" <%= isSuperuser ? 'readonly' : 'required' %>>
+          </div>
+
+          <% if (canBlockItem) { %>
+            <div class="mb-4">
+              <label for="editMotivoAuditoria" class="form-label small text-secondary mb-1">
+                Motivo de bloqueo / solicitud de auditoría al regente
+              </label>
+              <input
+                type="text"
+                id="editMotivoAuditoria"
+                name="motivo_auditoria"
+                class="form-control pill-input"
+                placeholder="Ej. Producto sin licencia o irregularidad detectada"
+              >
+            </div>
+          <% } %>
+
+          <div class="row g-2">
+            <div class="col-12 col-sm-6">
+              <button type="submit" id="saveEditBtn" class="btn-save-pill w-100">
+                <%= canBlockItem ? 'Confirmar bloqueo / Guardar' : 'Guardar' %>
+              </button>
+            </div>
+            <div class="col-12 col-sm-6">
+              <button type="button" id="cancelEditBtn" class="btn-cancel-pill w-100">Cancelar</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Buscador, filtros y tabla con scroll interno -->
+      <div class="app-card p-3 p-lg-4">
+        <div class="row g-2 align-items-center mb-3">
+          <div class="col-12 <%= isSuperuser ? 'col-lg-5' : 'col-lg-7' %>">
+            <input
+              type="search"
+              id="searchItemInput"
+              class="form-control pill-input"
+              placeholder="Buscar por nombre, marca o fabricante"
+            >
+          </div>
+
+          <% if (isSuperuser) { %>
+            <div class="col-6 col-lg-3">
+              <select id="filterEmpresaSelect" class="form-select pill-input">
+                <option value="todas">Todas las empresas</option>
+                <% empresasOptions.forEach((emp) => { %>
+                  <option value="<%= String(emp).toLowerCase() %>"><%= emp %></option>
+                <% }) %>
+              </select>
+            </div>
+          <% } %>
+
+          <div class="col-6 col-lg-2">
+            <select id="filterTipoSelect" class="form-select pill-input">
+              <option value="todos">Todos</option>
+              <option value="producto">Producto</option>
+              <option value="servicio">Servicio</option>
+            </select>
+          </div>
+          <div class="col-12 col-lg-2">
+            <button type="button" id="searchItemBtn" class="btn btn-primary pill-input w-100 fw-semibold">
+              Buscar
+            </button>
+          </div>
+        </div>
+
+        <div class="table-responsive items-scroll-box">
+          <table class="table align-middle mb-0" id="itemsTable">
+            <thead>
+              <tr class="small text-secondary border-bottom">
+                <th>Tipo</th>
+                <% if (isSuperuser) { %>
+                  <th>Empresa</th>
+                <% } %>
+                <th>Nombre</th>
+                <th>Marca</th>
+                <th>Fabricante</th>
+                <th>Descripción del servicio</th>
+                <th>Precio</th>
+                <th>Estado</th>
+                <th class="text-end">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="itemsTableBody">
+              <% itemsList.forEach((item) => {
+                const isProd = String(item.tipo).toLowerCase() === 'producto';
+                const isActive = item.activo !== false;
+                const isPending = String(item.estado_aprobacion || '').toLowerCase() === 'pendiente';
+                const formattedPrice = Number(item.precio || 0).toFixed(2).replace('.', ',') + ' USD';
+              %>
+                <tr
+                  data-tipo="<%= isProd ? 'producto' : 'servicio' %>"
+                  data-empresa="<%= String(item.empresa || '').toLowerCase() %>"
+                  data-search="<%= `${item.empresa || ''} ${item.nombre || ''} ${item.marca || ''} ${item.fabricante || ''} ${item.descripcion || ''}`.toLowerCase() %>"
+                  class="<%= !isActive ? 'table-secondary bg-opacity-50' : '' %>"
+                >
+                  <td>
+                    <span class="badge rounded-pill <%= isProd ? 'text-bg-primary' : 'text-bg-success' %>">
+                      <%= isProd ? 'Producto' : 'Servicio' %>
+                    </span>
+                  </td>
+                  <% if (isSuperuser) { %>
+                    <td class="small"><%= item.empresa || '-' %></td>
+                  <% } %>
+                  <td><%= item.nombre %></td>
+                  <td><%= item.marca || '-' %></td>
+                  <td><%= item.fabricante || '-' %></td>
+                  <td><%= item.descripcion || '-' %></td>
+                  <td class="text-nowrap"><%= formattedPrice %></td>
+                  <td class="text-nowrap">
+                    <% if (!isActive) { %>
+                      <span class="badge rounded-pill text-bg-danger">Bloqueado</span>
+                    <% } else if (isPending) { %>
+                      <span class="badge rounded-pill text-bg-warning text-dark">Pendiente</span>
+                    <% } else { %>
+                      <span class="badge rounded-pill text-bg-success bg-opacity-10 text-success">Activo</span>
+                    <% } %>
+                  </td>
+                  <td class="text-end text-nowrap">
+                    <% if (canApproveItem && isPending) { %>
+                      <form method="POST" action="<%= baseRoute %>/<%= item.id %>/approve" class="d-inline">
+                        <button type="submit" class="btn btn-success btn-sm rounded-pill px-3">
+                          Aprobar
+                        </button>
+                      </form>
+                    <% } %>
+
+                    <% if (canBlockItem) { %>
+                      <button
+                        type="button"
+                        class="btn <%= isActive ? 'btn-outline-warning text-dark' : 'btn-outline-success' %> btn-sm rounded-pill px-3 btn-edit-item"
+                        data-id="<%= item.id %>"
+                        data-empresa="<%= item.empresa || '' %>"
+                        data-tipo="<%= isProd ? 'Producto' : 'Servicio' %>"
+                        data-nombre="<%= item.nombre %>"
+                        data-marca="<%= item.marca && item.marca !== '-' ? item.marca : '' %>"
+                        data-fabricante="<%= item.fabricante && item.fabricante !== '-' ? item.fabricante : '' %>"
+                        data-precio="<%= Number(item.precio || 0).toFixed(2) %>"
+                        data-activo="<%= isActive ? 'true' : 'false' %>"
+                      >
+                        <%= isActive ? 'Bloquear' : 'Desbloquear' %>
+                      </button>
+                    <% } else if (isRegente) { %>
+                      <button
+                        type="button"
+                        class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-item"
+                        data-id="<%= item.id %>"
+                        data-empresa="<%= item.empresa || '' %>"
+                        data-tipo="<%= isProd ? 'Producto' : 'Servicio' %>"
+                        data-nombre="<%= item.nombre %>"
+                        data-marca="<%= item.marca && item.marca !== '-' ? item.marca : '' %>"
+                        data-fabricante="<%= item.fabricante && item.fabricante !== '-' ? item.fabricante : '' %>"
+                        data-precio="<%= Number(item.precio || 0).toFixed(2) %>"
+                        data-activo="<%= isActive ? 'true' : 'false' %>"
+                      >
+                        Editar
+                      </button>
+                    <% } %>
+
+                    <% if (canDeleteItem) { %>
+                      <form
+                        method="POST"
+                        action="<%= baseRoute %>/<%= item.id %>/delete"
+                        class="d-inline"
+                        onsubmit="return confirm('¿Eliminar este ítem?');"
+                      >
+                        <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
+                          Eliminar
+                        </button>
+                      </form>
+                    <% } %>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="application/json">
+    (function () {
+      const editPanel = document.getElementById('editItemPanel');
+      const editForm = document.getElementById('editItemForm');
+      const editItemId = document.getElementById('editItemId');
+      const editItemTipo = document.getElementById('editItemTipo');
+      const editItemActivo = document.getElementById('editItemActivo');
+      const editTipoBadge = document.getElementById('editTipoBadge');
+      const editIdLabel = document.getElementById('editIdLabel');
+      const editEmpresaBadge = document.getElementById('editEmpresaBadge');
+      const editEstadoBadge = document.getElementById('editEstadoBadge');
+      const editNombre = document.getElementById('editNombre');
+      const editMarca = document.getElementById('editMarca');
+      const editFabricante = document.getElementById('editFabricante');
+      const editPrecio = document.getElementById('editPrecio');
+      const editMarcaGroup = document.getElementById('editMarcaGroup');
+      const editFabricanteGroup = document.getElementById('editFabricanteGroup');
+      const cancelEditBtn = document.getElementById('cancelEditBtn');
+      const baseRoute = <%- JSON.stringify(baseRoute) %>;
+      const isSuperuser = <%- JSON.stringify(isSuperuser) %>;
+
+      document.querySelectorAll('.btn-edit-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.id;
+          const empresa = btn.dataset.empresa || '';
+          const tipo = btn.dataset.tipo || 'Producto';
+          const esProducto = tipo.toLowerCase() === 'producto';
+          const activoActual = btn.dataset.activo !== 'false';
+          const nuevoEstadoActivo = isSuperuser ? !activoActual : activoActual;
+
+          editItemId.value = id;
+          editItemTipo.value = tipo;
+          if (editItemActivo) editItemActivo.value = String(nuevoEstadoActivo);
+          editForm.action = isSuperuser
+            ? `${baseRoute}/${encodeURIComponent(id)}/toggle-block`
+            : `${baseRoute}/${encodeURIComponent(id)}/edit`;
+
+          editTipoBadge.textContent = tipo;
+          editIdLabel.textContent = `ID: ${id}`;
+          if (editEmpresaBadge) {
+            editEmpresaBadge.textContent = empresa ? `• ${empresa}` : '';
+          }
+
+          editEstadoBadge.textContent = activoActual ? 'Activo' : 'Bloqueado';
+          editEstadoBadge.className = activoActual
+            ? 'badge rounded-pill text-bg-success bg-opacity-10 text-success px-3 py-2'
+            : 'badge rounded-pill text-bg-danger bg-opacity-10 text-danger px-3 py-2';
+
+          editNombre.value = btn.dataset.nombre || '';
+          editMarca.value = btn.dataset.marca || '';
+          editFabricante.value = btn.dataset.fabricante || '';
+          editPrecio.value = btn.dataset.precio || '0.00';
+
+          editMarcaGroup.classList.toggle('d-none', !esProducto);
+          editFabricanteGroup.classList.toggle('d-none', !esProducto);
+
+          editPanel.classList.remove('d-none');
+          editPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+      });
+
+      cancelEditBtn?.addEventListener('click', () => {
+        editPanel.classList.add('d-none');
+        editForm.reset();
+      });
+
+      // Filtros en cliente por empresa, tipo y texto
+      const searchInput = document.getElementById('searchItemInput');
+      const filterEmpresaSelect = document.getElementById('filterEmpresaSelect');
+      const filterTipoSelect = document.getElementById('filterTipoSelect');
+      const searchBtn = document.getElementById('searchItemBtn');
+      const rows = Array.from(document.querySelectorAll('#itemsTableBody tr'));
+
+      function applyFilters() {
+        const q = (searchInput?.value || '').trim().toLowerCase();
+        const emp = (filterEmpresaSelect?.value || 'todas').toLowerCase();
+        const tipo = (filterTipoSelect?.value || 'todos').toLowerCase();
+
+        rows.forEach((row) => {
+          const rowTipo = (row.dataset.tipo || '').toLowerCase();
+          const rowEmpresa = (row.dataset.empresa || '').toLowerCase();
+          const haystack = row.dataset.search || '';
+
+          const matchesEmpresa = emp === 'todas' || rowEmpresa === emp;
+          const matchesTipo = tipo === 'todos' || rowTipo === tipo;
+          const matchesQuery = !q || haystack.includes(q);
+
+          row.classList.toggle('d-none', !(matchesEmpresa && matchesTipo && matchesQuery));
+        });
+      }
+
+      searchBtn?.addEventListener('click', applyFilters);
+      searchInput?.addEventListener('input', applyFilters);
+      filterEmpresaSelect?.addEventListener('change', applyFilters);
+      filterTipoSelect?.addEventListener('change', applyFilters);
+    })();
+  </script>
+</body>
+</html>

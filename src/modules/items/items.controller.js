@@ -1,0 +1,303 @@
+import { pool } from '../../db/pool.js';
+function isAdminRole(rol) {
+  const r = String(rol || '').toLowerCase();
+  return r === 'superusuario' || r === 'admin';
+}
+
+function normalizeSlug(str) {
+  return String(str || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+async function fetchItems({ isSuperuser, empresaId }) {
+  const baseQuery = `
+    SELECT
+      ic.item_id AS id,
+      ic.empresa_id,
+      e.nombre AS empresa,
+      CASE
+        WHEN LOWER(ic.tipo_item) = 'servicio' THEN 'Servicio'
+        ELSE 'Producto'
+      END AS tipo,
+      COALESCE(p.nombre, s.nombre) AS nombre,
+      COALESCE(p.marca, '-') AS marca,
+      COALESCE(p.fabricante, '-') AS fabricante,
+      COALESCE(p.descripcion, s.descripcion, '') AS descripcion,
+      COALESCE(p.precio_unitario, s.precio_unitario, 0) AS precio,
+      COALESCE(p.estado_aprobacion, s.estado_aprobacion, 'aprobado') AS estado_aprobacion,
+      COALESCE(p.activo, s.activo, TRUE) AS activo
+    FROM item_company ic
+    JOIN empresas e ON e.id = ic.empresa_id
+    LEFT JOIN producto p ON ic.tipo_item = 'producto' AND p.item_id = ic.item_id
+    LEFT JOIN servicio s ON ic.tipo_item = 'servicio' AND s.item_id = ic.item_id
+  `;
+
+  if (isSuperuser) {
+    const res = await pool.query(`${baseQuery} ORDER BY ic.item_id DESC`);
+    return res.rows;
+  }
+
+  const res = await pool.query(
+    `${baseQuery} WHERE ic.empresa_id = $1 ORDER BY ic.item_id DESC`,
+    [empresaId]
+  );
+  return res.rows;
+}
+
+export async function renderItemsPage(req, res, next) {
+  try {
+    const sessionUser = req.session.user;
+    const isSuperuser = isAdminRole(sessionUser.rol);
+    const paramEmpresa = req.params.empresa;
+
+    // Si es admin/superusuario y entra a /items/:empresa (distinto de global), redirige a /items/global
+    if (isSuperuser && paramEmpresa && paramEmpresa.toLowerCase() !== 'global') {
+      return res.redirect('/items/global');
+    }
+
+    // Si no es admin/superusuario y entra a /items/global, redirige a su empresa
+    if (!isSuperuser && (!paramEmpresa || paramEmpresa.toLowerCase() === 'global')) {
+      const slug = normalizeSlug(sessionUser.empresa_nombre) || `empresa-${sessionUser.empresa_id}`;
+      return res.redirect(`/items/${slug}`);
+    }
+
+    const items = await fetchItems({
+      isSuperuser,
+      empresaId: sessionUser.empresa_id,
+    });
+
+    let empresas = [];
+    if (isSuperuser) {
+      const empRes = await pool.query('SELECT nombre FROM empresas ORDER BY nombre ASC');
+      empresas = empRes.rows.map((r) => r.nombre);
+    }
+
+    const actionBase = isSuperuser
+      ? '/items/global'
+      : `/items/${encodeURIComponent(paramEmpresa)}`;
+
+    return res.render('items', {
+      title: isSuperuser
+        ? 'Catálogo global | Cotizaciones Ya!'
+        : 'Mis productos y servicios | Cotizaciones Ya!',
+      user: sessionUser,
+      empresaNombre: sessionUser.empresa_nombre || '',
+      actionBase,
+      items,
+      empresas,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function createItem(req, res, next) {
+  const client = await pool.connect();
+  try {
+    const sessionUser = req.session.user;
+    const isSuperuser = isAdminRole(sessionUser.rol);
+    const rol = String(sessionUser.rol || '').toLowerCase();
+
+    const tipo = String(req.body.tipo || '').toLowerCase() === 'servicio' ? 'servicio' : 'producto';
+    const nombre = String(req.body.nombre || '').trim();
+    const marca = String(req.body.marca || '').trim();
+    const fabricante = String(req.body.fabricante || '').trim();
+    const descripcion = String(req.body.descripcion || '').trim();
+    const precio = Number(req.body.precio);
+
+    if (!nombre || Number.isNaN(precio) || precio < 0) {
+      return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
+    }
+
+    const empresaId = sessionUser.empresa_id;
+    const estadoAprobacion = rol === 'cotizador' ? 'pendiente' : 'aprobado';
+
+    await client.query('BEGIN');
+
+    const catRes = await client.query(
+      `SELECT id FROM categorias
+       WHERE es_sistema = TRUE OR LOWER(TRIM(titulo)) = 'fee free'
+       ORDER BY id ASC LIMIT 1`
+    );
+    const categoriaId = catRes.rows[0]?.id || null;
+
+    const icRes = await client.query(
+      `INSERT INTO item_company (empresa_id, tipo_item)
+       VALUES ($1, $2)
+       RETURNING item_id`,
+      [empresaId, tipo]
+    );
+    const itemId = icRes.rows[0].item_id;
+
+    if (tipo === 'producto') {
+      await client.query(
+        `INSERT INTO producto (
+           item_id, categoria_id, creado_por, revisado_por,
+           nombre, marca, fabricante, descripcion, precio_unitario,
+           estado_aprobacion, activo
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)`,
+        [
+          itemId,
+          categoriaId,
+          sessionUser.id,
+          estadoAprobacion === 'aprobado' ? sessionUser.id : null,
+          nombre,
+          marca,
+          fabricante,
+          descripcion,
+          Number(precio.toFixed(2)),
+          estadoAprobacion,
+        ]
+      );
+    } else {
+      await client.query(
+        `INSERT INTO servicio (
+           item_id, categoria_id, creado_por, revisado_por,
+           nombre, descripcion, precio_unitario,
+           estado_aprobacion, activo
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)`,
+        [
+          itemId,
+          categoriaId,
+          sessionUser.id,
+          estadoAprobacion === 'aprobado' ? sessionUser.id : null,
+          nombre,
+          descripcion,
+          Number(precio.toFixed(2)),
+          estadoAprobacion,
+        ]
+      );
+    }
+
+    await client.query('COMMIT');
+    return res.redirect(req.get('Referrer') || (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`));
+  } catch (err) {
+    await client.query('ROLLBACK');
+    return next(err);
+  } finally {
+    client.release();
+  }
+}
+
+export async function approveItem(req, res, next) {
+  try {
+    const sessionUser = req.session.user;
+    const rol = String(sessionUser.rol || '').toLowerCase();
+    if (rol !== 'regente' && !isAdminRole(rol)) {
+      return res.status(403).send('No autorizado para aprobar ítems.');
+    }
+
+    const itemId = Number(req.params.id);
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
+    }
+
+    const icRes = await pool.query('SELECT empresa_id, tipo_item FROM item_company WHERE item_id = $1', [itemId]);
+    const ic = icRes.rows[0];
+    if (!ic) {
+      return res.status(404).redirect(req.get('Referrer') || '/dashboard/resume');
+    }
+
+    if (!isAdminRole(rol) && ic.empresa_id !== sessionUser.empresa_id) {
+      return res.status(403).send('No puedes aprobar ítems de otra empresa.');
+    }
+
+    if (ic.tipo_item === 'servicio') {
+      await pool.query(
+        `UPDATE servicio SET estado_aprobacion = 'aprobado', revisado_por = $1 WHERE item_id = $2`,
+        [sessionUser.id, itemId]
+      );
+    } else {
+      await pool.query(
+        `UPDATE producto SET estado_aprobacion = 'aprobado', revisado_por = $1 WHERE item_id = $2`,
+        [sessionUser.id, itemId]
+      );
+    }
+
+    return res.redirect(req.get('Referrer') || '/dashboard/resume');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function toggleBlockItem(req, res, next) {
+  try {
+    const sessionUser = req.session.user;
+    if (!isAdminRole(sessionUser.rol)) {
+      return res.status(403).send('Solo el administrador puede bloquear o desbloquear ítems.');
+    }
+
+    const itemId = Number(req.params.id);
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      return res.status(400).redirect('/items/global');
+    }
+
+    const icRes = await pool.query('SELECT tipo_item FROM item_company WHERE item_id = $1', [itemId]);
+    const ic = icRes.rows[0];
+    if (!ic) {
+      return res.status(404).redirect('/items/global');
+    }
+
+    const nuevoActivo = String(req.body.activo) === 'true';
+
+    if (ic.tipo_item === 'servicio') {
+      await pool.query(
+        `UPDATE servicio SET activo = $1, revisado_por = $2 WHERE item_id = $3`,
+        [nuevoActivo, sessionUser.id, itemId]
+      );
+    } else {
+      await pool.query(
+        `UPDATE producto SET activo = $1, revisado_por = $2 WHERE item_id = $3`,
+        [nuevoActivo, sessionUser.id, itemId]
+      );
+    }
+
+    return res.redirect('/items/global');
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function deleteItem(req, res, next) {
+  const client = await pool.connect();
+  try {
+    const sessionUser = req.session.user;
+    const isSuperuser = isAdminRole(sessionUser.rol);
+    const itemId = Number(req.params.id);
+
+    if (!Number.isInteger(itemId) || itemId <= 0) {
+      return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
+    }
+
+    const icRes = await client.query('SELECT empresa_id, tipo_item FROM item_company WHERE item_id = $1', [itemId]);
+    const ic = icRes.rows[0];
+    if (!ic) {
+      return res.status(404).redirect(req.get('Referrer') || '/dashboard/resume');
+    }
+
+    if (!isSuperuser && ic.empresa_id !== sessionUser.empresa_id) {
+      return res.status(403).send('No puedes eliminar ítems de otra empresa.');
+    }
+
+    await client.query('BEGIN');
+    if (ic.tipo_item === 'servicio') {
+      await client.query('DELETE FROM servicio WHERE item_id = $1', [itemId]);
+    } else {
+      await client.query('DELETE FROM producto WHERE item_id = $1', [itemId]);
+    }
+    await client.query('DELETE FROM item_company WHERE item_id = $1', [itemId]);
+    await client.query('COMMIT');
+
+    return res.redirect(req.get('Referrer') || (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`));
+  } catch (err) {
+    await client.query('ROLLBACK');
+    return next(err);
+  } finally {
+    client.release();
+  }
+}

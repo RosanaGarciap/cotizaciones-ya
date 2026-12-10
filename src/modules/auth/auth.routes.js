@@ -11,6 +11,7 @@ const __dirname = path.dirname(__filename);
 router.use('/auth/image', express.static(path.join(__dirname, 'image')));
 
 const SALT_ROUNDS = 10;
+const RIF_REGEX = /^[JGVEP]\d{8}\d$/;
 
 function parseCatalogItems(rawValue) {
   if (!rawValue) return [];
@@ -25,7 +26,7 @@ function parseCatalogItems(rawValue) {
 // GET /register
 router.get('/register', (req, res) => {
   if (req.session?.user) {
-    return res.redirect(req.session.user.rol === 'admin' ? '/admin' : '/dashboard');
+    return res.redirect('/dashboard/resume');
   }
   return res.render('register', {
     title: 'Registro de empresa — Cotizaciones Ya!',
@@ -59,10 +60,6 @@ router.post('/register', async (req, res, next) => {
       facebook,
       catalog_items: typeof rawCatalogItems === 'string' ? rawCatalogItems : JSON.stringify(rawCatalogItems),
     });
-
-  if (!empresaNombre || !rif || !regenteNombre || !email || !password) {
-    return renderFormError('Completa todos los campos obligatorios de la empresa y del regente.');
-  }
 
   if (!empresaNombre || !rif || !regenteNombre || !email || !password) {
     return renderFormError('Completa todos los campos obligatorios de la empresa y del regente.');
@@ -220,7 +217,7 @@ router.post('/register', async (req, res, next) => {
 
       return req.session.save((saveErr) => {
         if (saveErr) return next(saveErr);
-        return res.redirect('/dashboard');
+        return res.redirect('/dashboard/resume');
       });
     });
   } catch (err) {
@@ -237,7 +234,7 @@ router.post('/register', async (req, res, next) => {
 // GET /login
 router.get('/login', (req, res) => {
   if (req.session?.user) {
-    return res.redirect(req.session.user.rol === 'admin' ? '/admin' : '/dashboard');
+    return res.redirect('/dashboard/resume');
   }
   return res.render('login', {
     title: 'Iniciar sesión — Cotizaciones Ya!',
@@ -286,7 +283,7 @@ router.post('/login', async (req, res, next) => {
       });
     }
 
-    if (user.rol !== 'admin' && !user.empresa_activa) {
+    if (user.rol !== 'admin' && user.rol !== 'superusuario' && !user.empresa_activa) {
       return res.status(403).render('login', {
         title: 'Iniciar sesión — Cotizaciones Ya!',
         error: 'La empresa asociada a esta cuenta se encuentra inactiva.',
@@ -317,7 +314,7 @@ router.post('/login', async (req, res, next) => {
 
       return req.session.save((saveErr) => {
         if (saveErr) return next(saveErr);
-        return res.redirect(user.rol === 'admin' ? '/admin' : '/dashboard');
+        return res.redirect('/dashboard/resume');
       });
     });
   } catch (err) {

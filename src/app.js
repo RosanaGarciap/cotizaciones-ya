@@ -8,6 +8,7 @@ import connectPgSimple from 'connect-pg-simple';
 import { pool } from '../db/pool.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
+import itemsRoutes from './modules/items/items.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -34,7 +35,8 @@ app.set('view engine', 'ejs');
 app.set('views',[
     path.join(__dirname, 'modules', 'home'),
     path.join(__dirname, 'modules', 'auth'),
-    path.join(__dirname, 'modules', 'dashboard')
+    path.join(__dirname, 'modules', 'dashboard'),
+    path.join(__dirname, 'modules', 'items')
 ] );
 
 // Parses URL-encoded form data, JSON payloads, and serves static assets.
@@ -63,6 +65,7 @@ app.get('/', (req, res) => {
 });
 app.use(authRoutes);
 app.use(dashboardRoutes);
+app.use(itemsRoutes);
 
 // Central error handler so unhandled route or middleware errors return a clean 500 response.
 app.use((err, req, res, next) => {
