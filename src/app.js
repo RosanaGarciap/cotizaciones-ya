@@ -7,8 +7,8 @@ import session from 'express-session';
 import connectPgSimple from 'connect-pg-simple';
 import { pool } from '../db/pool.js';
 import authRoutes from './modules/auth/auth.routes.js';
-import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import itemsRoutes from './modules/items/items.routes.js';
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
