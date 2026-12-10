@@ -51,7 +51,6 @@ async function fetchItems({ isSuperuser, empresaId, search = '', tipo = '', empr
   const conditions = [];
   const params = [];
 
-  // Regente / Cotizador siempre restringido a su empresa
   if (!isSuperuser) {
     params.push(empresaId);
     conditions.push(`ic.empresa_id = $${params.length}`);
@@ -60,14 +59,12 @@ async function fetchItems({ isSuperuser, empresaId, search = '', tipo = '', empr
     conditions.push(`LOWER(e.nombre) = LOWER($${params.length})`);
   }
 
-  // Filtro por tipo (Producto / Servicio)
   const tipoNorm = String(tipo || '').trim().toLowerCase();
   if (tipoNorm === 'producto' || tipoNorm === 'servicio') {
     params.push(tipoNorm);
     conditions.push(`LOWER(ic.tipo_item) = $${params.length}`);
   }
 
-  // Filtro por texto (nombre, marca, fabricante o descripción)
   const q = String(search || '').trim();
   if (q) {
     params.push(`%${q}%`);
@@ -94,12 +91,10 @@ export async function renderItemsPage(req, res, next) {
     const tipo = String(req.query.tipo || '').trim();
     const empresaFiltro = String(req.query.empresa || '').trim();
 
-    // Si es admin/superusuario y entra a /items/:empresa (distinto de global), redirige a /items/global
     if (isSuperuser && paramEmpresa && paramEmpresa.toLowerCase() !== 'global') {
       return res.redirect('/items/global');
     }
 
-    // Si no es admin/superusuario y entra a /items/global, redirige a su empresa
     if (!isSuperuser && (!paramEmpresa || paramEmpresa.toLowerCase() === 'global')) {
       const slug = normalizeSlug(sessionUser.empresa_nombre) || `empresa-${sessionUser.empresa_id}`;
       return res.redirect(`/items/${slug}`);
@@ -208,7 +203,7 @@ export async function createItem(req, res, next) {
            nombre, marca, fabricante, descripcion, precio_unitario,
            estado_aprobacion, activo
          )
-         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, false)`,
+         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, FALSE)`,
         [
           itemId,
           categoriaId,
@@ -228,7 +223,7 @@ export async function createItem(req, res, next) {
            nombre, descripcion, precio_unitario,
            estado_aprobacion, activo
          )
-         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, false)`,
+         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, FALSE)`,
         [
           itemId,
           categoriaId,
@@ -358,19 +353,36 @@ export async function approveItem(req, res, next) {
 export async function toggleBlockItem(req, res, next) {
   try {
     const sessionUser = req.session.user;
-    if (!isAdminRole(sessionUser.rol)) {
-      return res.status(403).send('Solo el administrador puede bloquear o desbloquear ítems.');
+    const rol = String(sessionUser.rol || '').toLowerCase();
+    const isSuperuser = isAdminRole(rol);
+    const isRegente = rol === 'regente';
+
+    if (!isSuperuser && !isRegente) {
+      return res.status(403).send('No autorizado para cambiar disponibilidad de ítems.');
     }
 
     const itemId = Number(req.params.id);
     if (!Number.isInteger(itemId) || itemId <= 0) {
-      return res.status(400).redirect('/items/global');
+      return res.status(400).redirect(
+        req.get('Referrer') ||
+          (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`)
+      );
     }
 
-    const icRes = await pool.query('SELECT tipo_item FROM item_company WHERE item_id = $1', [itemId]);
+    const icRes = await pool.query(
+      'SELECT empresa_id, tipo_item FROM item_company WHERE item_id = $1',
+      [itemId]
+    );
     const ic = icRes.rows[0];
     if (!ic) {
-      return res.status(404).redirect('/items/global');
+      return res.status(404).redirect(
+        req.get('Referrer') ||
+          (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`)
+      );
+    }
+
+    if (!isSuperuser && ic.empresa_id !== sessionUser.empresa_id) {
+      return res.status(403).send('No puedes modificar ítems de otra empresa.');
     }
 
     const nuevoActivo = String(req.body.activo) === 'true';
@@ -387,7 +399,10 @@ export async function toggleBlockItem(req, res, next) {
       );
     }
 
-    return res.redirect('/items/global');
+    return res.redirect(
+      req.get('Referrer') ||
+        (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`)
+    );
   } catch (err) {
     return next(err);
   }

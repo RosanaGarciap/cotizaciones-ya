@@ -52,7 +52,7 @@
     const isCotizador = rol === 'cotizador';
 
     const canCreateItem = isCotizador;
-    const canDeleteItem = isCotizador || isRegente || isSuperuser;
+    const canDeleteItem = isCotizador;
     const canApproveItem = isRegente || isSuperuser;
     const canBlockItem = isSuperuser;
 
@@ -62,44 +62,7 @@
       categoriasList[0] ||
       null;
 
-    const itemsList = Array.isArray(items) && items.length ? items : [
-      {
-        id: 1,
-        empresa: 'Soluciones Técnicas del Sur S.A.',
-        tipo: 'Producto',
-        nombre: 'Aire acondicionado split 12.000 BTU',
-        marca: 'Samsung',
-        fabricante: 'Samsung Electronics',
-        descripcion: 'Venta con instalación incluida',
-        precio: 480.00,
-        activo: true,
-        estado_aprobacion: 'aprobado'
-      },
-      {
-        id: 2,
-        empresa: 'Soluciones Técnicas del Sur S.A.',
-        tipo: 'Servicio',
-        nombre: 'Mantenimiento de aire acondicionado',
-        marca: '-',
-        fabricante: '-',
-        descripcion: 'Limpieza y revisión general',
-        precio: 25.00,
-        activo: true,
-        estado_aprobacion: 'aprobado'
-      },
-      {
-        id: 3,
-        empresa: 'Comercializadora Andina C.A.',
-        tipo: 'Producto',
-        nombre: 'Lámpara LED 18W',
-        marca: 'Philips',
-        fabricante: 'Signify',
-        descripcion: 'Venta al detal',
-        precio: 4.50,
-        activo: true,
-        estado_aprobacion: 'pendiente_creacion'
-      }
-    ];
+    const itemsList = Array.isArray(items) && items.length ? items : [];
 
     const empresasOptions = Array.isArray(empresas) && empresas.length
       ? empresas
@@ -111,7 +74,6 @@
   %>
 
   <div class="app-shell d-lg-flex">
-    <!-- Barra lateral -->
     <aside class="sidebar d-none d-lg-block">
       <p class="text-brand fw-bold fs-5 mb-4">
         <i class="bi bi-file-earmark-text me-2"></i>Cotizaciones Ya!
@@ -155,7 +117,6 @@
       </form>
     </aside>
 
-    <!-- Contenido principal -->
     <main class="flex-grow-1 p-3 p-lg-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
@@ -173,7 +134,6 @@
         <% } %>
       </div>
 
-      <!-- Agregar producto o servicio (Role cotizador) -->
       <% if (canCreateItem) { %>
         <div class="app-card p-3 mb-3">
           <button
@@ -192,31 +152,31 @@
           <div class="collapse mt-3" id="collapseAddItem">
             <form method="POST" action="<%= baseRoute %>/add" class="row g-3">
               <div class="col-12 col-md-3">
-                <label class="form-label small text-secondary">Tipo</label>
+                <label for="addTipo" class="form-label small text-secondary">Tipo</label>
                 <select name="tipo" id="addTipo" class="form-select pill-input" required>
                   <option value="Producto">Producto</option>
                   <option value="Servicio">Servicio</option>
                 </select>
               </div>
               <div class="col-12 col-md-5">
-                <label class="form-label small text-secondary">Nombre</label>
-                <input type="text" name="nombre" class="form-control pill-input" placeholder="Ej. Taladro inalámbrico" required>
+                <label for="addNombre" class="form-label small text-secondary">Nombre</label>
+                <input type="text" id="addNombre" name="nombre" class="form-control pill-input" placeholder="Ej. Taladro inalámbrico" required>
               </div>
               <div class="col-12 col-md-4">
-                <label class="form-label small text-secondary">Precio (USD)</label>
-                <input type="number" step="0.01" min="0" name="precio" class="form-control pill-input" placeholder="0.00" required>
+                <label for="addPrecio" class="form-label small text-secondary">Precio (USD)</label>
+                <input type="number" id="addPrecio" step="0.01" min="0" name="precio" class="form-control pill-input" placeholder="0.00" required>
               </div>
               <div class="col-12 col-md-3">
                 <label for="addCategoria" class="form-label small text-secondary">Categoría</label>
                 <select name="categoria_id" id="addCategoria" class="form-select pill-input" required>
                   <% if (categoriasList.length) { %>
                     <% categoriasList.forEach((cat) => { %>
-                      <option
-                        value="<%= cat.id %>"
-                        <%= defaultCat && Number(cat.id) === Number(defaultCat.id) ? 'selected' : '' %>
-                      >
-                        <%= cat.titulo %>
-                      </option>
+                      <% const isSelectedCat = defaultCat && Number(cat.id) === Number(defaultCat.id); %>
+                      <% if (isSelectedCat) { %>
+                        <option value="<%= cat.id %>" selected><%= cat.titulo %></option>
+                      <% } else { %>
+                        <option value="<%= cat.id %>"><%= cat.titulo %></option>
+                      <% } %>
                     <% }) %>
                   <% } else { %>
                     <option value="" selected>Por defecto del sistema</option>
@@ -224,20 +184,20 @@
                 </select>
               </div>
               <div class="col-12 col-md-3">
-                <label class="form-label small text-secondary">Marca</label>
-                <input type="text" name="marca" class="form-control pill-input" placeholder="Ej. Bosch">
+                <label for="addMarca" class="form-label small text-secondary">Marca</label>
+                <input type="text" id="addMarca" name="marca" class="form-control pill-input" placeholder="Ej. Bosch">
               </div>
               <div class="col-12 col-md-3">
-                <label class="form-label small text-secondary">Fabricante</label>
-                <input type="text" name="fabricante" class="form-control pill-input" placeholder="Ej. Bosch GmbH">
+                <label for="addFabricante" class="form-label small text-secondary">Fabricante</label>
+                <input type="text" id="addFabricante" name="fabricante" class="form-control pill-input" placeholder="Ej. Bosch GmbH">
               </div>
               <div class="col-12 col-md-3">
-                <label class="form-label small text-secondary">Descripción</label>
-                <input type="text" name="descripcion" class="form-control pill-input" placeholder="Detalle corto">
+                <label for="addDescripcion" class="form-label small text-secondary">Descripción</label>
+                <input type="text" id="addDescripcion" name="descripcion" class="form-control pill-input" placeholder="Detalle corto">
               </div>
               <div class="col-12 d-flex justify-content-end gap-2">
                 <button type="submit" class="btn btn-primary rounded-pill px-4">
-                  <%= isCotizador ? 'Enviar para aprobación del regente' : 'Guardar ítem' %>
+                  Enviar para aprobación del regente
                 </button>
               </div>
             </form>
@@ -245,7 +205,6 @@
         </div>
       <% } %>
 
-      <!-- Editor / Auditoría oculto: solo se abre al pulsar "Editar" o "Bloquear / Auditar" -->
       <section id="editItemPanel" class="app-card p-4 mb-3 d-none" aria-live="polite">
         <div class="d-flex justify-content-between align-items-center mb-3">
           <div class="d-flex align-items-center gap-2">
@@ -267,22 +226,38 @@
 
           <div class="mb-3">
             <label for="editNombre" class="form-label small text-secondary mb-1">Nombre</label>
-            <input type="text" id="editNombre" name="nombre" class="form-control pill-input" <%= isSuperuser ? 'readonly' : 'required' %>>
+            <% if (isSuperuser) { %>
+              <input type="text" id="editNombre" name="nombre" class="form-control pill-input" readonly>
+            <% } else { %>
+              <input type="text" id="editNombre" name="nombre" class="form-control pill-input" required>
+            <% } %>
           </div>
 
           <div class="mb-3" id="editMarcaGroup">
             <label for="editMarca" class="form-label small text-secondary mb-1">Marca</label>
-            <input type="text" id="editMarca" name="marca" class="form-control pill-input" <%= isSuperuser ? 'readonly' : '' %>>
+            <% if (isSuperuser) { %>
+              <input type="text" id="editMarca" name="marca" class="form-control pill-input" readonly>
+            <% } else { %>
+              <input type="text" id="editMarca" name="marca" class="form-control pill-input">
+            <% } %>
           </div>
 
           <div class="mb-3" id="editFabricanteGroup">
             <label for="editFabricante" class="form-label small text-secondary mb-1">Fabricante</label>
-            <input type="text" id="editFabricante" name="fabricante" class="form-control pill-input" <%= isSuperuser ? 'readonly' : '' %>>
+            <% if (isSuperuser) { %>
+              <input type="text" id="editFabricante" name="fabricante" class="form-control pill-input" readonly>
+            <% } else { %>
+              <input type="text" id="editFabricante" name="fabricante" class="form-control pill-input">
+            <% } %>
           </div>
 
           <div class="mb-3">
             <label for="editPrecio" class="form-label small text-secondary mb-1">Precio</label>
-            <input type="number" step="0.01" min="0" id="editPrecio" name="precio" class="form-control pill-input" <%= isSuperuser ? 'readonly' : 'required' %>>
+            <% if (isSuperuser) { %>
+              <input type="number" step="0.01" min="0" id="editPrecio" name="precio" class="form-control pill-input" readonly>
+            <% } else { %>
+              <input type="number" step="0.01" min="0" id="editPrecio" name="precio" class="form-control pill-input" required>
+            <% } %>
           </div>
 
           <% if (canBlockItem) { %>
@@ -313,7 +288,6 @@
         </form>
       </section>
 
-      <!-- Buscador, filtros y tabla con scroll interno -->
       <div class="app-card p-3 p-lg-4">
         <div class="row g-2 align-items-center mb-3">
           <div class="col-12 <%= isSuperuser ? 'col-lg-5' : 'col-lg-7' %>">
@@ -368,18 +342,21 @@
               </tr>
             </thead>
             <tbody id="itemsTableBody">
-              <% itemsList.forEach((item) => {
-                const isProd = String(item.tipo).toLowerCase() === 'producto';
-                const isActive = item.activo === true;
-                const estadoNorm = String(item.estado_aprobacion || '').toLowerCase().trim();
-                const isPending = estadoNorm === 'pendiente' || estadoNorm.startsWith('pendiente_');
-                const formattedPrice = Number(item.precio || 0).toFixed(2).replace('.', ',') + ' USD';
-              %>
+              <% itemsList.forEach((item) => { %>
+                <%
+                  const isProd = String(item.tipo).toLowerCase() === 'producto';
+                  const isActive = item.activo === true;
+                  const estadoNorm = String(item.estado_aprobacion || '').toLowerCase().trim();
+                  const isPending = estadoNorm === 'pendiente' || estadoNorm.startsWith('pendiente_');
+                  const formattedPrice = Number(item.precio || 0).toFixed(2).replace('.', ',') + ' USD';
+                  const rowSearchText = `${item.empresa || ''} ${item.nombre || ''} ${item.marca || ''} ${item.fabricante || ''} ${item.descripcion || ''}`.toLowerCase();
+                  const rowClass = (!isPending && !isActive) ? 'table-secondary bg-opacity-50' : '';
+                %>
                 <tr
                   data-tipo="<%= isProd ? 'producto' : 'servicio' %>"
                   data-empresa="<%= String(item.empresa || '').toLowerCase() %>"
-                  data-search="<%= `${item.empresa || ''} ${item.nombre || ''} ${item.marca || ''} ${item.fabricante || ''} ${item.descripcion || ''}`.toLowerCase() %>"
-                  class="<%= !isActive ? 'table-secondary bg-opacity-50' : '' %>"
+                  data-search="<%= rowSearchText %>"
+                  class="<%= rowClass %>"
                 >
                   <td>
                     <span class="badge rounded-pill <%= isProd ? 'text-bg-primary' : 'text-bg-success' %>">
@@ -398,7 +375,7 @@
                     <% if (isPending) { %>
                       <span class="badge rounded-pill text-bg-warning text-dark">Pendiente</span>
                     <% } else if (!isActive) { %>
-                      <span class="badge rounded-pill text-bg-danger">Bloqueado</span>
+                      <span class="badge rounded-pill text-bg-secondary">No disponible</span>
                     <% } else { %>
                       <span class="badge rounded-pill text-bg-success bg-opacity-10 text-success">Activo</span>
                     <% } %>
@@ -436,6 +413,15 @@
                         <%= isActive ? 'Bloquear' : 'Desbloquear' %>
                       </button>
                     <% } else if (isRegente) { %>
+                      <form method="POST" action="<%= baseRoute %>/<%= item.id %>/toggle-block" class="d-inline">
+                        <input type="hidden" name="activo" value="<%= !isActive %>">
+                        <button
+                          type="submit"
+                          class="btn <%= !isActive ? 'btn-outline-success' : 'btn-outline-secondary' %> btn-sm rounded-pill px-3"
+                        >
+                          <%= !isActive ? 'Habilitar' : 'Deshabilitar' %>
+                        </button>
+                      </form>
                       <button
                         type="button"
                         class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-item"
@@ -531,10 +517,10 @@
             editEmpresaBadge.textContent = empresa ? `• ${empresa}` : '';
           }
 
-          editEstadoBadge.textContent = activoActual ? 'Activo' : 'Bloqueado';
+          editEstadoBadge.textContent = activoActual ? 'Activo' : 'No disponible';
           editEstadoBadge.className = activoActual
             ? 'badge rounded-pill text-bg-success bg-opacity-10 text-success px-3 py-2'
-            : 'badge rounded-pill text-bg-danger bg-opacity-10 text-danger px-3 py-2';
+            : 'badge rounded-pill text-bg-secondary px-3 py-2';
 
           editNombre.value = btn.dataset.nombre || '';
           editMarca.value = btn.dataset.marca || '';
@@ -549,15 +535,50 @@
         });
       });
 
-      cancelEditBtn?.addEventListener('click', () => {
-        editPanel.classList.add('d-none');
-        editForm.reset();
-      });
+      if (cancelEditBtn) {
+        cancelEditBtn.addEventListener('click', () => {
+          editPanel.classList.add('d-none');
+          editForm.reset();
+        });
+      }
 
-      // Filtros en cliente por empresa, tipo y texto sobre las filas ya cargadas
       const searchInput = document.getElementById('searchItemInput');
       const filterEmpresaSelect = document.getElementById('filterEmpresaSelect');
       const filterTipoSelect = document.getElementById('filterTipoSelect');
       const searchBtn = document.getElementById('searchItemBtn');
       const noResultsRow = document.getElementById('noFilterResultsRow');
-      const rows = Array.from(document.querySelectorAll('#itemsTableBody tr:not(#noFilterResultsRow
+      const rows = Array.from(document.querySelectorAll('#itemsTableBody tr:not(#noFilterResultsRow)'));
+
+      function applyFilters() {
+        const q = normalizeText(searchInput ? searchInput.value : '');
+        const emp = normalizeText(filterEmpresaSelect ? filterEmpresaSelect.value : '') || 'todas';
+        const tipo = normalizeText(filterTipoSelect ? filterTipoSelect.value : '') || 'todos';
+        let visibleCount = 0;
+
+        rows.forEach((row) => {
+          const rowTipo = normalizeText(row.dataset.tipo);
+          const rowEmpresa = normalizeText(row.dataset.empresa);
+          const haystack = normalizeText(row.dataset.search);
+
+          const matchesEmpresa = emp === 'todas' || rowEmpresa === emp;
+          const matchesTipo = tipo === 'todos' || rowTipo === tipo;
+          const matchesQuery = !q || haystack.includes(q);
+
+          const isMatch = matchesEmpresa && matchesTipo && matchesQuery;
+          row.classList.toggle('d-none', !isMatch);
+          if (isMatch) visibleCount += 1;
+        });
+
+        if (noResultsRow) {
+          noResultsRow.classList.toggle('d-none', visibleCount > 0);
+        }
+      }
+
+      if (searchBtn) searchBtn.addEventListener('click', applyFilters);
+      if (searchInput) searchInput.addEventListener('input', applyFilters);
+      if (filterEmpresaSelect) filterEmpresaSelect.addEventListener('change', applyFilters);
+      if (filterTipoSelect) filterTipoSelect.addEventListener('change', applyFilters);
+    })();
+  </script>
+</body>
+</html>
