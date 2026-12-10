@@ -310,11 +310,12 @@ export async function editItem(req, res, next) {
 }
 
 export async function approveItem(req, res, next) {
+  const client = await pool.connect();
   try {
     const sessionUser = req.session.user;
     const rol = String(sessionUser.rol || '').toLowerCase();
     if (rol !== 'regente' && !isAdminRole(rol)) {
-      return res.status(403).send('No autorizado para aprobar ítems.');
+      return res.status(403).send('No autorizado para resolver solicitudes de ítems.');
     }
 
     const itemId = Number(req.params.id);
@@ -322,31 +323,51 @@ export async function approveItem(req, res, next) {
       return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
     }
 
-    const icRes = await pool.query('SELECT empresa_id, tipo_item FROM item_company WHERE item_id = $1', [itemId]);
+    const icRes = await client.query(
+      'SELECT empresa_id, tipo_item FROM item_company WHERE item_id = $1',
+      [itemId]
+    );
     const ic = icRes.rows[0];
     if (!ic) {
       return res.status(404).redirect(req.get('Referrer') || '/dashboard/resume');
     }
 
     if (!isAdminRole(rol) && ic.empresa_id !== sessionUser.empresa_id) {
-      return res.status(403).send('No puedes aprobar ítems de otra empresa.');
+      return res.status(403).send('No puedes gestionar ítems de otra empresa.');
     }
 
-    if (ic.tipo_item === 'servicio') {
-      await pool.query(
-        `UPDATE servicio SET estado_aprobacion = 'aprobado', revisado_por = $1 WHERE item_id = $2`,
+    const tableName = ic.tipo_item === 'servicio' ? 'servicio' : 'producto';
+    const itemRes = await client.query(
+      `SELECT estado_aprobacion FROM ${tableName} WHERE item_id = $1`,
+      [itemId]
+    );
+    const estadoActual = String(itemRes.rows[0]?.estado_aprobacion || '').toLowerCase().trim();
+
+    await client.query('BEGIN');
+
+    if (estadoActual === 'pendiente_eliminacion') {
+      await client.query(
+        `UPDATE ${tableName}
+         SET estado_aprobacion = 'aprobado', activo = TRUE, revisado_por = $1
+         WHERE item_id = $2`,
         [sessionUser.id, itemId]
       );
     } else {
-      await pool.query(
-        `UPDATE producto SET estado_aprobacion = 'aprobado', revisado_por = $1 WHERE item_id = $2`,
+      await client.query(
+        `UPDATE ${tableName}
+         SET estado_aprobacion = 'aprobado', revisado_por = $1
+         WHERE item_id = $2`,
         [sessionUser.id, itemId]
       );
     }
 
+    await client.query('COMMIT');
     return res.redirect(req.get('Referrer') || '/dashboard/resume');
   } catch (err) {
+    await client.query('ROLLBACK');
     return next(err);
+  } finally {
+    client.release();
   }
 }
 
@@ -412,30 +433,46 @@ export async function deleteItem(req, res, next) {
   const client = await pool.connect();
   try {
     const sessionUser = req.session.user;
-    const isSuperuser = isAdminRole(sessionUser.rol);
+    const rol = String(sessionUser.rol || '').toLowerCase();
+    const isSuperuser = isAdminRole(rol);
+    const isRegente = rol === 'regente';
     const itemId = Number(req.params.id);
 
     if (!Number.isInteger(itemId) || itemId <= 0) {
       return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
     }
 
-    const icRes = await client.query('SELECT empresa_id, tipo_item FROM item_company WHERE item_id = $1', [itemId]);
+    const icRes = await client.query(
+      'SELECT empresa_id, tipo_item FROM item_company WHERE item_id = $1',
+      [itemId]
+    );
     const ic = icRes.rows[0];
     if (!ic) {
       return res.status(404).redirect(req.get('Referrer') || '/dashboard/resume');
     }
 
     if (!isSuperuser && ic.empresa_id !== sessionUser.empresa_id) {
-      return res.status(403).send('No puedes eliminar ítems de otra empresa.');
+      return res.status(403).send('No puedes gestionar ítems de otra empresa.');
     }
 
+    const tableName = ic.tipo_item === 'servicio' ? 'servicio' : 'producto';
+
     await client.query('BEGIN');
-    if (ic.tipo_item === 'servicio') {
-      await client.query('DELETE FROM servicio WHERE item_id = $1', [itemId]);
+
+    // Si es cotizador (no regente ni admin), solicita eliminación: pasa a pendiente_eliminacion y activo = false
+    if (!isRegente && !isSuperuser) {
+      await client.query(
+        `UPDATE ${tableName}
+         SET estado_aprobacion = 'pendiente_eliminacion', activo = FALSE
+         WHERE item_id = $1`,
+        [itemId]
+      );
     } else {
-      await client.query('DELETE FROM producto WHERE item_id = $1', [itemId]);
+      // Regente o admin: desincorpora / elimina definitivamente
+      await client.query(`DELETE FROM ${tableName} WHERE item_id = $1`, [itemId]);
+      await client.query('DELETE FROM item_company WHERE item_id = $1', [itemId]);
     }
-    await client.query('DELETE FROM item_company WHERE item_id = $1', [itemId]);
+
     await client.query('COMMIT');
 
     return res.redirect(

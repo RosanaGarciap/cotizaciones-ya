@@ -347,10 +347,11 @@
                   const isProd = String(item.tipo).toLowerCase() === 'producto';
                   const isActive = item.activo === true;
                   const estadoNorm = String(item.estado_aprobacion || '').toLowerCase().trim();
+                  const isPendingDeletion = estadoNorm === 'pendiente_eliminacion';
                   const isPending = estadoNorm === 'pendiente' || estadoNorm.startsWith('pendiente_');
                   const formattedPrice = Number(item.precio || 0).toFixed(2).replace('.', ',') + ' USD';
                   const rowSearchText = `${item.empresa || ''} ${item.nombre || ''} ${item.marca || ''} ${item.fabricante || ''} ${item.descripcion || ''}`.toLowerCase();
-                  const rowClass = (!isPending && !isActive) ? 'table-secondary bg-opacity-50' : '';
+                  const rowClass = (isPendingDeletion || (!isPending && !isActive)) ? 'table-secondary bg-opacity-50' : '';
                 %>
                 <tr
                   data-tipo="<%= isProd ? 'producto' : 'servicio' %>"
@@ -371,15 +372,17 @@
                   <td><%= item.fabricante || '-' %></td>
                   <td><%= item.descripcion || '-' %></td>
                   <td class="text-nowrap"><%= formattedPrice %></td>
-                  <td class="text-nowrap">
-                    <% if (isPending) { %>
-                      <span class="badge rounded-pill text-bg-warning text-dark">Pendiente</span>
-                    <% } else if (!isActive) { %>
-                      <span class="badge rounded-pill text-bg-secondary">No disponible</span>
-                    <% } else { %>
-                      <span class="badge rounded-pill text-bg-success bg-opacity-10 text-success">Activo</span>
-                    <% } %>
-                  </td>
+                    <td class="text-nowrap">
+                      <% if (isPendingDeletion) { %>
+                        <span class="badge rounded-pill text-bg-danger bg-opacity-10 text-danger">Pendiente eliminación</span>
+                      <% } else if (isPending) { %>
+                        <span class="badge rounded-pill text-bg-warning text-dark">Pendiente</span>
+                      <% } else if (!isActive) { %>
+                        <span class="badge rounded-pill text-bg-secondary">No disponible</span>
+                      <% } else { %>
+                        <span class="badge rounded-pill text-bg-success bg-opacity-10 text-success">Activo</span>
+                      <% } %>
+                    </td>
                   <td class="text-end text-nowrap">
                     <% if (canApproveItem && isPending) { %>
                       <form method="POST" action="<%= baseRoute %>/<%= item.id %>/approve" class="d-inline">
