@@ -3,6 +3,7 @@ import {
   renderItemsPage,
   createItem,
   approveItem,
+  editItem,
   toggleBlockItem,
   deleteItem,
 } from './items.controller.js';
@@ -23,5 +24,5 @@ router.post('/:scope/add', requireAuth, createItem);
 router.post('/:scope/:id/approve', requireAuth, approveItem);
 router.post('/:scope/:id/toggle-block', requireAuth, toggleBlockItem);
 router.post('/:scope/:id/delete', requireAuth, deleteItem);
-
+router.post('/:scope/:id/edit', requireAuth, editItem);
 export default router;
