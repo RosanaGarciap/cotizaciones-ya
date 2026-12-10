@@ -51,7 +51,7 @@
     const isRegente = rol === 'regente';
     const isCotizador = rol === 'cotizador';
 
-    const canCreateItem = isCotizador || isRegente || isSuperuser;
+    const canCreateItem = isCotizador;
     const canDeleteItem = isCotizador || isRegente || isSuperuser;
     const canApproveItem = isRegente || isSuperuser;
     const canBlockItem = isSuperuser;
@@ -167,7 +167,7 @@
         <% } %>
       </div>
 
-      <!-- Agregar producto o servicio (cotizador / regente / admin) -->
+      <!-- Agregar producto o servicio (Role cotizador) -->
       <% if (canCreateItem) { %>
         <div class="app-card p-3 mb-3">
           <button
