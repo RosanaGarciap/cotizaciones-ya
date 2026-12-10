@@ -56,6 +56,12 @@
     const canApproveItem = isRegente || isSuperuser;
     const canBlockItem = isSuperuser;
 
+    const categoriasList = typeof categorias !== 'undefined' && Array.isArray(categorias) ? categorias : [];
+    const defaultCat =
+      categoriasList.find((c) => c.es_sistema === true || String(c.titulo || '').trim().toLowerCase() === 'fee free') ||
+      categoriasList[0] ||
+      null;
+
     const itemsList = Array.isArray(items) && items.length ? items : [
       {
         id: 1,
@@ -200,15 +206,32 @@
                 <label class="form-label small text-secondary">Precio (USD)</label>
                 <input type="number" step="0.01" min="0" name="precio" class="form-control pill-input" placeholder="0.00" required>
               </div>
-              <div class="col-12 col-md-4">
+              <div class="col-12 col-md-3">
+                <label for="addCategoria" class="form-label small text-secondary">Categoría</label>
+                <select name="categoria_id" id="addCategoria" class="form-select pill-input" required>
+                  <% if (categoriasList.length) { %>
+                    <% categoriasList.forEach((cat) => { %>
+                      <option
+                        value="<%= cat.id %>"
+                        <%= defaultCat && Number(cat.id) === Number(defaultCat.id) ? 'selected' : '' %>
+                      >
+                        <%= cat.titulo %>
+                      </option>
+                    <% }) %>
+                  <% } else { %>
+                    <option value="" selected>Por defecto del sistema</option>
+                  <% } %>
+                </select>
+              </div>
+              <div class="col-12 col-md-3">
                 <label class="form-label small text-secondary">Marca</label>
                 <input type="text" name="marca" class="form-control pill-input" placeholder="Ej. Bosch">
               </div>
-              <div class="col-12 col-md-4">
+              <div class="col-12 col-md-3">
                 <label class="form-label small text-secondary">Fabricante</label>
                 <input type="text" name="fabricante" class="form-control pill-input" placeholder="Ej. Bosch GmbH">
               </div>
-              <div class="col-12 col-md-4">
+              <div class="col-12 col-md-3">
                 <label class="form-label small text-secondary">Descripción</label>
                 <input type="text" name="descripcion" class="form-control pill-input" placeholder="Detalle corto">
               </div>
@@ -403,7 +426,7 @@
                       >
                         <%= isActive ? 'Bloquear' : 'Desbloquear' %>
                       </button>
-                    <% } else if (isRegente) { %>
+                    <% } else if (isRegente || isCotizador) { %>
                       <button
                         type="button"
                         class="btn btn-outline-primary btn-sm rounded-pill px-3 btn-edit-item"

@@ -1,4 +1,5 @@
 import { pool } from './../../../db/pool.js';
+
 function isAdminRole(rol) {
   const r = String(rol || '').toLowerCase();
   return r === 'superusuario' || r === 'admin';
@@ -10,6 +11,18 @@ function normalizeSlug(str) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
+}
+
+async function resolveDefaultCategoriaId(db) {
+  let catRes = await db.query(
+    `SELECT id FROM categorias
+     WHERE es_sistema = TRUE OR LOWER(TRIM(titulo)) = 'fee free'
+     ORDER BY id ASC LIMIT 1`
+  );
+  if (!catRes.rows[0]) {
+    catRes = await db.query('SELECT id FROM categorias ORDER BY id ASC LIMIT 1');
+  }
+  return catRes.rows[0]?.id ?? null;
 }
 
 async function fetchItems({ isSuperuser, empresaId, search = '', tipo = '', empresaFiltro = '' }) {
@@ -81,7 +94,6 @@ export async function renderItemsPage(req, res, next) {
     const tipo = String(req.query.tipo || '').trim();
     const empresaFiltro = String(req.query.empresa || '').trim();
 
-
     // Si es admin/superusuario y entra a /items/:empresa (distinto de global), redirige a /items/global
     if (isSuperuser && paramEmpresa && paramEmpresa.toLowerCase() !== 'global') {
       return res.redirect('/items/global');
@@ -107,6 +119,15 @@ export async function renderItemsPage(req, res, next) {
       empresas = empRes.rows.map((r) => r.nombre);
     }
 
+    const catRes = await pool.query(`
+      SELECT id, titulo, es_sistema
+      FROM categorias
+      ORDER BY
+        CASE WHEN es_sistema = TRUE OR LOWER(TRIM(titulo)) = 'fee free' THEN 0 ELSE 1 END,
+        titulo ASC
+    `);
+    const categorias = catRes.rows;
+
     const actionBase = isSuperuser
       ? '/items/global'
       : `/items/${encodeURIComponent(paramEmpresa)}`;
@@ -120,6 +141,7 @@ export async function renderItemsPage(req, res, next) {
       actionBase,
       items,
       empresas,
+      categorias,
     });
   } catch (err) {
     return next(err);
@@ -133,6 +155,10 @@ export async function createItem(req, res, next) {
     const isSuperuser = isAdminRole(sessionUser.rol);
     const rol = String(sessionUser.rol || '').toLowerCase();
 
+    if (rol !== 'cotizador') {
+      return res.status(403).send('Solo el cotizador puede agregar productos o servicios.');
+    }
+
     const tipo = String(req.body.tipo || '').toLowerCase() === 'servicio' ? 'servicio' : 'producto';
     const nombre = String(req.body.nombre || '').trim();
     const marca = String(req.body.marca || '').trim();
@@ -145,16 +171,27 @@ export async function createItem(req, res, next) {
     }
 
     const empresaId = sessionUser.empresa_id;
-    const estadoAprobacion = rol === 'cotizador' ? 'pendiente' : 'aprobado';
+    const estadoAprobacion = 'pendiente';
 
     await client.query('BEGIN');
 
-    const catRes = await client.query(
-      `SELECT id FROM categorias
-       WHERE es_sistema = TRUE OR LOWER(TRIM(titulo)) = 'fee free'
-       ORDER BY id ASC LIMIT 1`
-    );
-    const categoriaId = catRes.rows[0]?.id || null;
+    const defaultCatId = await resolveDefaultCategoriaId(client);
+    const requestedCatId = req.body.categoria_id ? Number(req.body.categoria_id) : null;
+    let categoriaId =
+      requestedCatId && Number.isInteger(requestedCatId) && requestedCatId > 0
+        ? requestedCatId
+        : defaultCatId;
+
+    if (categoriaId) {
+      const existsCat = await client.query('SELECT id FROM categorias WHERE id = $1', [categoriaId]);
+      if (!existsCat.rows[0]) {
+        categoriaId = defaultCatId;
+      }
+    }
+
+    if (!categoriaId) {
+      throw new Error('No existe una categoría por defecto configurada en la base de datos.');
+    }
 
     const icRes = await client.query(
       `INSERT INTO item_company (empresa_id, tipo_item)
@@ -171,12 +208,11 @@ export async function createItem(req, res, next) {
            nombre, marca, fabricante, descripcion, precio_unitario,
            estado_aprobacion, activo
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, TRUE)`,
+         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, $8, $9, TRUE)`,
         [
           itemId,
           categoriaId,
           sessionUser.id,
-          estadoAprobacion === 'aprobado' ? sessionUser.id : null,
           nombre,
           marca,
           fabricante,
@@ -192,12 +228,11 @@ export async function createItem(req, res, next) {
            nombre, descripcion, precio_unitario,
            estado_aprobacion, activo
          )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE)`,
+         VALUES ($1, $2, $3, NULL, $4, $5, $6, $7, TRUE)`,
         [
           itemId,
           categoriaId,
           sessionUser.id,
-          estadoAprobacion === 'aprobado' ? sessionUser.id : null,
           nombre,
           descripcion,
           Number(precio.toFixed(2)),
@@ -207,7 +242,10 @@ export async function createItem(req, res, next) {
     }
 
     await client.query('COMMIT');
-    return res.redirect(req.get('Referrer') || (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`));
+    return res.redirect(
+      req.get('Referrer') ||
+        (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`)
+    );
   } catch (err) {
     await client.query('ROLLBACK');
     return next(err);
@@ -220,7 +258,7 @@ export async function editItem(req, res, next) {
   try {
     const sessionUser = req.session.user;
     const rol = String(sessionUser.rol || '').toLowerCase();
-    if (rol !== 'regente' && !isAdminRole(rol)) {
+    if (rol !== 'regente' && rol !== 'cotizador' && !isAdminRole(rol)) {
       return res.status(403).send('No autorizado para editar ítems.');
     }
 
@@ -251,19 +289,22 @@ export async function editItem(req, res, next) {
       return res.status(400).redirect(req.get('Referrer') || '/dashboard/resume');
     }
 
+    const nextEstado = rol === 'cotizador' ? 'pendiente' : 'aprobado';
+    const nextRevisor = rol === 'cotizador' ? null : sessionUser.id;
+
     if (ic.tipo_item === 'servicio') {
       await pool.query(
         `UPDATE servicio
-         SET nombre = $1, precio_unitario = $2, revisado_por = $3
-         WHERE item_id = $4`,
-        [nombre, Number(precio.toFixed(2)), sessionUser.id, itemId]
+         SET nombre = $1, precio_unitario = $2, estado_aprobacion = $3, revisado_por = $4
+         WHERE item_id = $5`,
+        [nombre, Number(precio.toFixed(2)), nextEstado, nextRevisor, itemId]
       );
     } else {
       await pool.query(
         `UPDATE producto
-         SET nombre = $1, marca = $2, fabricante = $3, precio_unitario = $4, revisado_por = $5
-         WHERE item_id = $6`,
-        [nombre, marca, fabricante, Number(precio.toFixed(2)), sessionUser.id, itemId]
+         SET nombre = $1, marca = $2, fabricante = $3, precio_unitario = $4, estado_aprobacion = $5, revisado_por = $6
+         WHERE item_id = $7`,
+        [nombre, marca, fabricante, Number(precio.toFixed(2)), nextEstado, nextRevisor, itemId]
       );
     }
 
@@ -382,7 +423,10 @@ export async function deleteItem(req, res, next) {
     await client.query('DELETE FROM item_company WHERE item_id = $1', [itemId]);
     await client.query('COMMIT');
 
-    return res.redirect(req.get('Referrer') || (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`));
+    return res.redirect(
+      req.get('Referrer') ||
+        (isSuperuser ? '/items/global' : `/items/${normalizeSlug(sessionUser.empresa_nombre)}`)
+    );
   } catch (err) {
     await client.query('ROLLBACK');
     return next(err);
