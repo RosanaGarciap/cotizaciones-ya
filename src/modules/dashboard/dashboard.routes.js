@@ -10,7 +10,7 @@ function requireAuth(req, res, next) {
   return next();
 }
 
-router.get('/resume', requireAuth, async (req, res, next) => {
+router.get('/dashboard/resume', requireAuth, async (req, res, next) => {
   const sessionUser = req.session.user;
   const rol = String(sessionUser.rol || '').toLowerCase();
   const isSuperuser = rol === 'superusuario' || rol === 'admin';
