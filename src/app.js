@@ -65,7 +65,7 @@ app.get('/', (req, res) => {
 });
 app.use(authRoutes);
 app.use(dashboardRoutes);
-app.use(itemsRoutes);
+app.use('/items', itemsRoutes);
 
 // Central error handler so unhandled route or middleware errors return a clean 500 response.
 app.use((err, req, res, next) => {
