@@ -1,205 +1,274 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= typeof title !== 'undefined' ? title : 'Panel de administración | Cotizaciones Ya!' %></title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="/css/styles.css" rel="stylesheet">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Resumen General | Cotizaciones Ya!</title>
+  <!-- Bootstrap 5.3.3 & Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <!-- Estilos globales (ajusta la ruta según tu carpeta public) -->
+  <link rel="stylesheet" href="/css/styles.css" />
 </head>
-<body>
+<body class="bg-light">
+
   <%
-    const currentUser = typeof user !== 'undefined' && user ? user : {};
-    const rol = String(currentUser.rol || '').toLowerCase();
-    const isSuperuser = rol === 'superusuario' || rol === 'admin';
-    const isCotizador = rol === 'cotizador';
-    const isRegente = rol === 'regente';
-    const canViewItemsTable = isCotizador || isRegente || isSuperuser;
+    // Variables locales del dashboard con prefijo db para evitar colisiones con sidebar.ejs
+    const dbUser = typeof user !== 'undefined' && user ? user : {};
+    const dbRol = String(dbUser.rol || '').toLowerCase();
+    const dbIsSuperuser = dbRol === 'superusuario' || dbRol === 'admin';
+    const dbIsRegente = dbRol === 'regente';
+    const dbEmpresa = dbUser.empresa_nombre || 'Mi Empresa';
+    const dbSlug = String(dbEmpresa)
+      .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'empresa';
+    const dbItemsUrl = dbIsSuperuser ? '/items/global' : `/items/${dbSlug}`;
 
-    const s = typeof stats !== 'undefined' && stats ? stats : {};
-    const productosServiciosCount = Number(s.productosServicios ?? 0);
-    const actividadMesCount = Number(s.actividadMes ?? 0);
-    const promocionesActivasCount = Number(s.promocionesActivas ?? 0);
-    const empresasRegistradasCount = Number(s.empresasRegistradas ?? 0);
-
-    const estadoLabel = typeof estado !== 'undefined' && estado ? estado : 'Activo';
-    const estadoBadgeClass = estadoLabel.toLowerCase() === 'inactivo' ? 'text-bg-secondary' : 'text-bg-success';
-
-    const itemsHref = isSuperuser
-      ? '/items/global'
-      : `/items/${encodeURIComponent(currentUser.empresa_nombre || 'empresa')}`;
-
-    const cardColClass = isSuperuser ? 'col-6 col-lg-3' : 'col-6 col-lg-4';
+    // Métricas opcionales que puede enviar tu controlador (con valores por defecto seguros)
+    const dbStats = typeof stats !== 'undefined' && stats ? stats : {
+      totalItems: 0,
+      pendientesAprobacion: 0,
+      pendientesEliminacion: 0,
+      cotizacionesMes: 0
+    };
+    const dbRecentItems = Array.isArray(typeof recentItems !== 'undefined' ? recentItems : null)
+      ? recentItems
+      : [];
   %>
 
-  <div class="app-shell d-lg-flex">
-    <!-- Barra lateral en escritorio -->
-    <aside class="sidebar d-none d-lg-block">
-      <p class="text-brand fw-bold fs-5 mb-4">
+  <!-- Navbar superior solo visible en pantallas pequeñas (< lg) -->
+  <nav class="navbar navbar-light bg-white border-bottom d-lg-none px-3">
+    <span class="navbar-brand fw-bold text-primary mb-0">
+      <i class="bi bi-file-earmark-text me-2"></i>Cotizaciones Ya!
+    </span>
+    <button class="btn btn-outline-secondary btn-sm" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar" aria-controls="mobileSidebar">
+      <i class="bi bi-list fs-5"></i>
+    </button>
+  </nav>
+
+  <!-- Offcanvas para menú en móvil -->
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="mobileSidebar" aria-labelledby="mobileSidebarLabel">
+    <div class="offcanvas-header border-bottom">
+      <h5 class="offcanvas-title fw-bold text-primary" id="mobileSidebarLabel">
         <i class="bi bi-file-earmark-text me-2"></i>Cotizaciones Ya!
-      </p>
+      </h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar"></button>
+    </div>
+    <div class="offcanvas-body">
       <nav class="nav flex-column gap-1">
-        <a class="nav-link active" href="/dashboard/resume">
-          <i class="bi bi-grid me-2"></i>Resumen general
-        </a>
-
-        <% if (canViewItemsTable) { %>
-          <a class="nav-link" href="<%= itemsHref %>">
-            <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
-          </a>
-        <% } %>
-
-        <a class="nav-link" href="/dashboard/cotizaciones">
-          <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
-        </a>
-
-        <!-- Opción bloqueada temporalmente: tabla de promociones aún no creada -->
-        <span
-          class="nav-link disabled d-flex justify-content-between align-items-center opacity-75"
-          aria-disabled="true"
-          title="Módulo en desarrollo"
-        >
-          <span><i class="bi bi-megaphone me-2"></i>Ofertas y promociones</span>
-          <span class="badge rounded-pill text-bg-light border text-secondary fw-normal" style="font-size: 0.7rem;">
-            Próximamente
-          </span>
-        </span>
-
-        <a class="nav-link" href="/dashboard/mensajes">
-          <i class="bi bi-chat-dots me-2"></i>Personalizar mensajes
-        </a>
-
-        <% if (isSuperuser) { %>
-          <a class="nav-link" href="/dashboard/empresas">
-            <i class="bi bi-building me-2"></i>Empresas registradas
-          </a>
-        <% } else { %>
-          <a class="nav-link" href="/dashboard/empresa">
-            <i class="bi bi-building me-2"></i>Datos de mi empresa
-          </a>
-        <% } %>
-
-        <a class="nav-link" href="/dashboard/configuracion">
-          <i class="bi bi-gear me-2"></i>Configuración
-        </a>
+        <a class="nav-link active fw-semibold" href="/dashboard/resume"><i class="bi bi-grid me-2"></i>Resumen general</a>
+        <a class="nav-link" href="<%= dbItemsUrl %>"><i class="bi bi-box-seam me-2"></i>Mis productos y servicios</a>
+        <a class="nav-link" href="#"><i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones</a>
+        <a class="nav-link" href="#"><i class="bi bi-chat-dots me-2"></i>Personalizar mensajes</a>
+        <a class="nav-link" href="#"><i class="bi bi-building me-2"></i><%= dbIsSuperuser ? 'Empresas registradas' : 'Datos de mi empresa' %></a>
+        <a class="nav-link" href="#"><i class="bi bi-gear me-2"></i>Configuración</a>
       </nav>
-      <form method="POST" action="/logout" class="mt-3">
+      <form method="POST" action="/logout" class="mt-4">
         <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill w-100">
           <i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión
         </button>
       </form>
-    </aside>
+    </div>
+  </div>
 
-    <!-- Contenido principal -->
-    <main class="flex-grow-1 p-3 p-lg-4">
-      <div class="d-flex justify-content-between align-items-center mb-1">
-        <h1 class="h5 text-brand mb-0">
-          <%= isSuperuser ? 'Panel general del sistema' : 'Panel empresarial' %>
-        </h1>
-        <span class="badge rounded-pill <%= estadoBadgeClass %>"><%= estadoLabel %></span>
+  <!-- Contenedor principal -->
+  <div class="container-fluid">
+    <div class="row min-vh-100">
+      
+      <!-- Columna del Sidebar (Importado de forma segura) -->
+      <div class="col-lg-3 col-xl-2 bg-white border-end p-3 d-none d-lg-block">
+        <%- include('./../../../views/partials/sidebar.ejs', {
+          user: dbUser,
+          activePage: 'dashboard',
+          actionBase: ''
+        }) %>
       </div>
-      <p class="small text-secondary mb-4">
-        Bienvenido a Cotizaciones Ya!<%= currentUser.nombre ? ` — ${currentUser.nombre}` : '' %>
-      </p>
 
-      <!-- Métricas en tiempo real -->
-      <div class="row g-3 mb-4">
-        <div class="<%= cardColClass %>">
-          <div class="app-card stat p-3 h-100">
-            <i class="bi bi-box-seam"></i>
-            <div class="num"><%= productosServiciosCount %></div>
-            <div class="small text-secondary">Productos y servicios</div>
-          </div>
-        </div>
-
-        <div class="<%= cardColClass %>">
-          <div class="app-card stat p-3 h-100">
-            <i class="bi bi-file-earmark-text"></i>
-            <div class="num"><%= actividadMesCount %></div>
-            <div class="small text-secondary">Actividad del Mes</div>
-          </div>
-        </div>
-
-        <div class="<%= cardColClass %>">
-          <div class="app-card stat p-3 h-100 opacity-75" aria-disabled="true">
-            <div class="d-flex justify-content-between align-items-start gap-2">
-              <i class="bi bi-megaphone"></i>
-              <span class="badge rounded-pill text-bg-light border text-secondary fw-normal" style="font-size: 0.7rem;">
-                Próximamente
+      <!-- Contenido Principal del Dashboard -->
+      <main class="col-12 col-lg-9 col-xl-10 p-4">
+        
+        <!-- Encabezado de bienvenida -->
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+          <div>
+            <h1 class="h3 fw-bold mb-1">Hola, <%= dbUser.nombre || dbUser.email || 'Usuario' %></h1>
+            <p class="text-muted mb-0">
+              <span class="badge rounded-pill text-bg-primary bg-opacity-10 text-primary text-capitalize me-2">
+                <%= dbRol || 'Miembro' %>
               </span>
-            </div>
-            <div class="num"><%= promocionesActivasCount %></div>
-            <div class="small text-secondary">Promociones activas</div>
+              <span><%= dbIsSuperuser ? 'Vista Global de Administración' : dbEmpresa %></span>
+            </p>
+          </div>
+          <div class="d-flex gap-2">
+            <a href="<%= dbItemsUrl %>" class="btn btn-primary rounded-pill px-4">
+              <i class="bi bi-box-seam me-2"></i>Ir al catálogo
+            </a>
           </div>
         </div>
 
-        <% if (isSuperuser) { %>
-          <div class="<%= cardColClass %>">
-            <div class="app-card stat p-3 h-100">
-              <i class="bi bi-building-check"></i>
-              <div class="num"><%= empresasRegistradasCount %></div>
-              <div class="small text-secondary">Empresas Registradas</div>
+        <!-- Tarjetas de métricas (KPIs) -->
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100 rounded-4">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="text-muted small fw-semibold">Ítems en catálogo</span>
+                  <span class="badge bg-primary bg-opacity-10 text-primary p-2 rounded-3">
+                    <i class="bi bi-box-seam fs-5"></i>
+                  </span>
+                </div>
+                <h3 class="fw-bold mb-0"><%= dbStats.totalItems %></h3>
+                <small class="text-muted">Productos y servicios registrados</small>
+              </div>
             </div>
           </div>
-        <% } %>
-      </div>
 
-      <!-- Menú principal en teléfono -->
-      <section class="app-card p-3 d-lg-none">
-        <h2 class="h6 text-brand">Menú principal</h2>
-        <div class="list-group list-group-flush">
-          <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="/dashboard/resume">
-            <span><i class="bi bi-grid me-2"></i>Resumen general</span>
-            <i class="bi bi-chevron-right"></i>
-          </a>
-
-          <% if (canViewItemsTable) { %>
-            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="<%= itemsHref %>">
-              <span><i class="bi bi-box-seam me-2"></i>Mis productos y servicios</span>
-              <i class="bi bi-chevron-right"></i>
-            </a>
-          <% } %>
-
-          <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="/dashboard/cotizaciones">
-            <span><i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones</span>
-            <i class="bi bi-chevron-right"></i>
-          </a>
-
-          <!-- Opción bloqueada temporalmente en móvil -->
-          <div
-            class="list-group-item d-flex justify-content-between align-items-center text-muted opacity-75"
-            aria-disabled="true"
-          >
-            <span><i class="bi bi-megaphone me-2"></i>Ofertas y promociones</span>
-            <span class="badge rounded-pill text-bg-light border text-secondary fw-normal" style="font-size: 0.7rem;">
-              Próximamente
-            </span>
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100 rounded-4">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="text-muted small fw-semibold">Pendientes de aprobación</span>
+                  <span class="badge bg-warning bg-opacity-10 text-warning p-2 rounded-3">
+                    <i class="bi bi-hourglass-split fs-5"></i>
+                  </span>
+                </div>
+                <h3 class="fw-bold mb-0"><%= dbStats.pendientesAprobacion %></h3>
+                <small class="text-muted">
+                  <%= dbIsRegente || dbIsSuperuser ? 'Requieren tu revisión' : 'En espera del regente' %>
+                </small>
+              </div>
+            </div>
           </div>
 
-          <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="/dashboard/mensajes">
-            <span><i class="bi bi-chat-dots me-2"></i>Personalizar mensajes</span>
-            <i class="bi bi-chevron-right"></i>
-          </a>
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100 rounded-4">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="text-muted small fw-semibold">Solicitudes de baja</span>
+                  <span class="badge bg-danger bg-opacity-10 text-danger p-2 rounded-3">
+                    <i class="bi bi-trash3 fs-5"></i>
+                  </span>
+                </div>
+                <h3 class="fw-bold mb-0"><%= dbStats.pendientesEliminacion %></h3>
+                <small class="text-muted">Ítems en pendiente eliminación</small>
+              </div>
+            </div>
+          </div>
 
-          <% if (isSuperuser) { %>
-            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="/dashboard/empresas">
-              <span><i class="bi bi-building me-2"></i>Empresas registradas</span>
-              <i class="bi bi-chevron-right"></i>
-            </a>
-          <% } else { %>
-            <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="/dashboard/empresa">
-              <span><i class="bi bi-building me-2"></i>Datos de mi empresa</span>
-              <i class="bi bi-chevron-right"></i>
-            </a>
-          <% } %>
-
-          <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center" href="/dashboard/configuracion">
-            <span><i class="bi bi-gear me-2"></i>Configuración</span>
-            <i class="bi bi-chevron-right"></i>
-          </a>
+          <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100 rounded-4">
+              <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="text-muted small fw-semibold">Cotizaciones</span>
+                  <span class="badge bg-success bg-opacity-10 text-success p-2 rounded-3">
+                    <i class="bi bi-file-earmark-check fs-5"></i>
+                  </span>
+                </div>
+                <h3 class="fw-bold mb-0"><%= dbStats.cotizacionesMes %></h3>
+                <small class="text-muted">Generadas este mes</small>
+              </div>
+            </div>
+          </div>
         </div>
-      </section>
-    </main>
+
+        <!-- Sección inferior: Acciones rápidas y Últimos movimientos -->
+        <div class="row g-4">
+          <!-- Accesos directos según rol -->
+          <div class="col-12 col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white border-0 pt-4 px-4">
+                <h5 class="fw-bold mb-0">Accesos rápidos</h5>
+              </div>
+              <div class="card-body px-4 pb-4">
+                <div class="list-group list-group-flush">
+                  <a href="<%= dbItemsUrl %>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
+                    <div>
+                      <div class="fw-semibold">Gestionar productos y servicios</div>
+                      <small class="text-muted">
+                        <%= dbIsRegente ? 'Aprobar altas, bajas y disponibilidad' : 'Consultar catálogo y solicitar cambios' %>
+                      </small>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                  </a>
+                  <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
+                    <div>
+                      <div class="fw-semibold">Nueva cotización</div>
+                      <small class="text-muted">Armar presupuesto para cliente</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                  </a>
+                  <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
+                    <div>
+                      <div class="fw-semibold"><%= dbIsSuperuser ? 'Administrar empresas' : 'Perfil de empresa' %></div>
+                      <small class="text-muted">RIF, datos fiscales y contacto</small>
+                    </div>
+                    <i class="bi bi-chevron-right text-muted"></i>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tabla resumen de ítems recientes o pendientes -->
+          <div class="col-12 col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+              <div class="card-header bg-white border-0 pt-4 px-4 d-flex justify-content-between align-items-center">
+                <h5 class="fw-bold mb-0">Actividad reciente en catálogo</h5>
+                <a href="<%= dbItemsUrl %>" class="btn btn-link btn-sm text-decoration-none">Ver todo</a>
+              </div>
+              <div class="card-body px-4 pb-4">
+                <% if (dbRecentItems.length === 0) { %>
+                  <div class="text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
+                    <p class="mb-0">No hay movimientos recientes para mostrar.</p>
+                  </div>
+                <% } else { %>
+                  <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                      <thead class="table-light">
+                        <tr>
+                          <th>Ítem</th>
+                          <th>Tipo</th>
+                          <th>Estado</th>
+                          <th class="text-end">Precio</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <% dbRecentItems.forEach(item => { 
+                          const est = String(item.estado_aprobacion || '').toLowerCase();
+                        %>
+                          <tr>
+                            <td class="fw-medium"><%= item.nombre %></td>
+                            <td>
+                              <span class="badge rounded-pill <%= String(item.tipo).toLowerCase() === 'producto' ? 'text-bg-primary' : 'text-bg-success' %>">
+                                <%= item.tipo %>
+                              </span>
+                            </td>
+                            <td>
+                              <% if (est === 'pendiente_eliminacion') { %>
+                                <span class="badge rounded-pill text-bg-danger bg-opacity-10 text-danger">Pendiente eliminación</span>
+                              <% } else if (est.startsWith('pendiente')) { %>
+                                <span class="badge rounded-pill text-bg-warning text-dark">Pendiente</span>
+                              <% } else if (!item.activo) { %>
+                                <span class="badge rounded-pill text-bg-secondary">No disponible</span>
+                              <% } else { %>
+                                <span class="badge rounded-pill text-bg-success bg-opacity-10 text-success">Activo</span>
+                              <% } %>
+                            </td>
+                            <td class="text-end text-nowrap">
+                              <%= Number(item.precio || 0).toFixed(2).replace('.', ',') %> USD
+                            </td>
+                          </tr>
+                        <% }) %>
+                      </tbody>
+                    </table>
+                  </div>
+                <% } %>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </main>
+    </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

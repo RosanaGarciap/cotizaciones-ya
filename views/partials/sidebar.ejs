@@ -1,0 +1,59 @@
+<%
+  const currentUser = typeof user !== 'undefined' && user ? user : {};
+  const rol = String(currentUser.rol || '').toLowerCase();
+  const isSuperuser = rol === 'superusuario' || rol === 'admin';
+  const currentActive = typeof activePage !== 'undefined' ? activePage : '';
+
+  const slugEmpresa = String(currentUser.empresa_nombre || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '') || (currentUser.empresa_id ? `empresa-${currentUser.empresa_id}` : 'empresa');
+
+  const itemsRoute = typeof actionBase !== 'undefined' && actionBase
+    ? actionBase
+    : (isSuperuser ? '/items/global' : `/items/${slugEmpresa}`);
+%>
+
+<aside class="sidebar d-none d-lg-block">
+  <p class="text-brand fw-bold fs-5 mb-4">
+    <i class="bi bi-file-earmark-text me-2"></i>Cotizaciones Ya!
+  </p>
+  <nav class="nav flex-column gap-1">
+    <a class="nav-link <%= currentActive === 'dashboard' ? 'active' : '' %>" href="/dashboard/resume">
+      <i class="bi bi-grid me-2"></i>Resumen general
+    </a>
+    <a class="nav-link <%= currentActive === 'items' ? 'active' : '' %>" href="<%= itemsRoute %>">
+      <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
+    </a>
+    <a class="nav-link <%= currentActive === 'cotizaciones' ? 'active' : '' %>" href="#">
+      <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
+    </a>
+    <span class="nav-link disabled d-flex justify-content-between align-items-center opacity-75" aria-disabled="true">
+      <span><i class="bi bi-megaphone me-2"></i>Ofertas y promociones</span>
+      <span class="badge rounded-pill text-bg-light border text-secondary fw-normal" style="font-size: 0.7rem;">
+        Próximamente
+      </span>
+    </span>
+    <a class="nav-link <%= currentActive === 'mensajes' ? 'active' : '' %>" href="#">
+      <i class="bi bi-chat-dots me-2"></i>Personalizar mensajes
+    </a>
+    <% if (isSuperuser) { %>
+      <a class="nav-link <%= currentActive === 'empresas' ? 'active' : '' %>" href="#">
+        <i class="bi bi-building me-2"></i>Empresas registradas
+      </a>
+    <% } else { %>
+      <a class="nav-link <%= currentActive === 'empresa' ? 'active' : '' %>" href="#">
+        <i class="bi bi-building me-2"></i>Datos de mi empresa
+      </a>
+    <% } %>
+    <a class="nav-link <%= currentActive === 'configuracion' ? 'active' : '' %>" href="#">
+      <i class="bi bi-gear me-2"></i>Configuración
+    </a>
+  </nav>
+  <form method="POST" action="/logout" class="mt-3">
+    <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill w-100">
+      <i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión
+    </button>
+  </form>
+</aside>
