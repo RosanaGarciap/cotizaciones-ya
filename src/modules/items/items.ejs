@@ -53,7 +53,7 @@
 
     const canCreateItem = isCotizador;
     const canDeleteItem = isCotizador;
-    const canApproveItem = isRegente || isSuperuser;
+    const canApproveItem = isRegente;
     const canBlockItem = isSuperuser;
 
     const categoriasList = typeof categorias !== 'undefined' && Array.isArray(categorias) ? categorias : [];
