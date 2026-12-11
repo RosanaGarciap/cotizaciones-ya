@@ -413,7 +413,7 @@
                         data-precio="<%= Number(item.precio || 0).toFixed(2) %>"
                         data-activo="<%= isActive ? 'true' : 'false' %>"
                       >
-                        <%= isActive ? 'Bloquear' : 'Desbloquear' %>
+                        <%= isActive && !isPending ? 'Bloquear' : 'Desbloquear' %>
                       </button>
                     <% } else if (isRegente) { %>
                       <form method="POST" action="<%= baseRoute %>/<%= item.id %>/toggle-block" class="d-inline">
