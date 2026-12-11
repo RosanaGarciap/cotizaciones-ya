@@ -7,23 +7,23 @@
   <!-- Bootstrap 5.3.3 & Bootstrap Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
-  <!-- Estilos globales (ajusta la ruta según tu carpeta public) -->
+  <!-- Estilos globales -->
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body class="bg-light">
 
   <%
-    // Variables locales del dashboard con prefijo db para evitar colisiones con sidebar.ejs
     const dbUser = typeof user !== 'undefined' && user ? user : {};
     const dbRol = String(dbUser.rol || '').toLowerCase();
-    const dbIsSuperuser = dbRol === 'superusuario' || dbRol === 'admin';
+    const dbIsCotizador = dbRol === 'cotizador';
     const dbIsRegente = dbRol === 'regente';
+    const dbIsAdmin = dbRol === 'superusuario' || dbRol === 'admin';
+
     const dbEmpresa = dbUser.empresa_nombre || 'Mi Empresa';
     const dbSlug = String(dbEmpresa)
       .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'empresa';
-    const dbItemsUrl = dbIsSuperuser ? '/items/global' : `/items/${dbSlug}`;
+    const dbItemsUrl = dbIsAdmin ? '/items/global' : `/items/${dbSlug}`;
 
-    // Métricas opcionales que puede enviar tu controlador (con valores por defecto seguros)
     const dbStats = typeof stats !== 'undefined' && stats ? stats : {
       totalItems: 0,
       pendientesAprobacion: 0,
@@ -55,12 +55,30 @@
     </div>
     <div class="offcanvas-body">
       <nav class="nav flex-column gap-1">
-        <a class="nav-link active fw-semibold" href="/dashboard/resume"><i class="bi bi-grid me-2"></i>Resumen general</a>
-        <a class="nav-link" href="<%= dbItemsUrl %>"><i class="bi bi-box-seam me-2"></i>Mis productos y servicios</a>
-        <a class="nav-link" href="#"><i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones</a>
-        <a class="nav-link" href="#"><i class="bi bi-chat-dots me-2"></i>Personalizar mensajes</a>
-        <a class="nav-link" href="#"><i class="bi bi-building me-2"></i><%= dbIsSuperuser ? 'Empresas registradas' : 'Datos de mi empresa' %></a>
-        <a class="nav-link" href="#"><i class="bi bi-gear me-2"></i>Configuración</a>
+        <a class="nav-link active fw-semibold" href="/dashboard/resume">
+          <i class="bi bi-grid me-2"></i>Resumen general
+        </a>
+        <a class="nav-link" href="<%= dbItemsUrl %>">
+          <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
+        </a>
+
+        <% if (dbIsCotizador) { %>
+          <a class="nav-link" href="/cotizaciones">
+            <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
+          </a>
+        <% } %>
+
+        <% if (dbIsRegente) { %>
+          <a class="nav-link" href="/cotizadores">
+            <i class="bi bi-people me-2"></i>Cotizadores
+          </a>
+        <% } %>
+
+        <% if (dbIsRegente || dbIsAdmin) { %>
+          <a class="nav-link" href="/configuracion">
+            <i class="bi bi-gear me-2"></i>Configuración
+          </a>
+        <% } %>
       </nav>
       <form method="POST" action="/logout" class="mt-4">
         <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill w-100">
@@ -74,13 +92,46 @@
   <div class="container-fluid">
     <div class="row min-vh-100">
       
-      <!-- Columna del Sidebar (Importado de forma segura) -->
+      <!-- Columna del Sidebar -->
       <div class="col-lg-3 col-xl-2 bg-white border-end p-3 d-none d-lg-block">
-        <%- include('./../../../views/partials/sidebar.ejs', {
-          user: dbUser,
-          activePage: 'dashboard',
-          actionBase: ''
-        }) %>
+        <aside class="sidebar">
+          <p class="text-brand fw-bold fs-5 mb-4">
+            <i class="bi bi-file-earmark-text me-2"></i>Cotizaciones Ya!
+          </p>
+
+          <nav class="nav flex-column gap-1">
+            <a class="nav-link active" href="/dashboard/resume">
+              <i class="bi bi-grid me-2"></i>Resumen general
+            </a>
+            <a class="nav-link" href="<%= dbItemsUrl %>">
+              <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
+            </a>
+
+            <% if (dbIsCotizador) { %>
+              <a class="nav-link" href="/cotizaciones">
+                <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
+              </a>
+            <% } %>
+
+            <% if (dbIsRegente) { %>
+              <a class="nav-link" href="/cotizadores">
+                <i class="bi bi-people me-2"></i>Cotizadores
+              </a>
+            <% } %>
+
+            <% if (dbIsRegente || dbIsAdmin) { %>
+              <a class="nav-link" href="/configuracion">
+                <i class="bi bi-gear me-2"></i>Configuración
+              </a>
+            <% } %>
+          </nav>
+
+          <form method="POST" action="/logout" class="mt-4">
+            <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill w-100">
+              <i class="bi bi-box-arrow-right me-2"></i>Cerrar sesión
+            </button>
+          </form>
+        </aside>
       </div>
 
       <!-- Contenido Principal del Dashboard -->
@@ -94,7 +145,7 @@
               <span class="badge rounded-pill text-bg-primary bg-opacity-10 text-primary text-capitalize me-2">
                 <%= dbRol || 'Miembro' %>
               </span>
-              <span><%= dbIsSuperuser ? 'Vista Global de Administración' : dbEmpresa %></span>
+              <span><%= dbIsAdmin ? 'Vista Global de Administración' : dbEmpresa %></span>
             </p>
           </div>
           <div class="d-flex gap-2">
@@ -132,7 +183,7 @@
                 </div>
                 <h3 class="fw-bold mb-0"><%= dbStats.pendientesAprobacion %></h3>
                 <small class="text-muted">
-                  <%= dbIsRegente || dbIsSuperuser ? 'Requieren tu revisión' : 'En espera del regente' %>
+                  <%= dbIsRegente || dbIsAdmin ? 'Requieren tu revisión' : 'En espera del regente' %>
                 </small>
               </div>
             </div>
@@ -181,27 +232,45 @@
                 <div class="list-group list-group-flush">
                   <a href="<%= dbItemsUrl %>" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
                     <div>
-                      <div class="fw-semibold">Gestionar productos y servicios</div>
+                      <div class="fw-semibold">Mis productos y servicios</div>
                       <small class="text-muted">
-                        <%= dbIsRegente ? 'Aprobar altas, bajas y disponibilidad' : 'Consultar catálogo y solicitar cambios' %>
+                        <%= dbIsRegente ? 'Aprobar altas, bajas y disponibilidad' : 'Consultar catálogo de productos y servicios' %>
                       </small>
                     </div>
                     <i class="bi bi-chevron-right text-muted"></i>
                   </a>
-                  <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
-                    <div>
-                      <div class="fw-semibold">Nueva cotización</div>
-                      <small class="text-muted">Armar presupuesto para cliente</small>
-                    </div>
-                    <i class="bi bi-chevron-right text-muted"></i>
-                  </a>
-                  <a href="#" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
-                    <div>
-                      <div class="fw-semibold"><%= dbIsSuperuser ? 'Administrar empresas' : 'Perfil de empresa' %></div>
-                      <small class="text-muted">RIF, datos fiscales y contacto</small>
-                    </div>
-                    <i class="bi bi-chevron-right text-muted"></i>
-                  </a>
+
+                  <% if (dbIsCotizador) { %>
+                    <a href="/cotizaciones" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
+                      <div>
+                        <div class="fw-semibold">Gestionar cotizaciones</div>
+                        <small class="text-muted">Generar cotizaciones en PDF</small>
+                      </div>
+                      <i class="bi bi-chevron-right text-muted"></i>
+                    </a>
+                  <% } %>
+
+                  <% if (dbIsRegente) { %>
+                    <a href="/cotizadores" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
+                      <div>
+                        <div class="fw-semibold">Cotizadores</div>
+                        <small class="text-muted">Agregar y gestionar cotizadores</small>
+                      </div>
+                      <i class="bi bi-chevron-right text-muted"></i>
+                    </a>
+                  <% } %>
+
+                  <% if (dbIsRegente || dbIsAdmin) { %>
+                    <a href="/configuracion" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-0">
+                      <div>
+                        <div class="fw-semibold">Configuración</div>
+                        <small class="text-muted">
+                          <%= dbIsAdmin ? 'Consultar empresas y bloquear accesos por seguridad' : 'Consultar datos de mi empresa' %>
+                        </small>
+                      </div>
+                      <i class="bi bi-chevron-right text-muted"></i>
+                    </a>
+                  <% } %>
                 </div>
               </div>
             </div>
