@@ -387,7 +387,7 @@
                     <% if (canApproveItem && isPending) { %>
                       <form method="POST" action="<%= baseRoute %>/<%= item.id %>/approve" class="d-inline">
                         <button type="submit" class="btn btn-success btn-sm rounded-pill px-3">
-                          Aprobar
+                          Mantener
                         </button>
                       </form>
                       <form
@@ -397,7 +397,7 @@
                         onsubmit="return confirm('¿Rechazar y eliminar este ítem pendiente?');"
                       >
                         <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill px-3">
-                          Rechazar
+                          Eliminar
                         </button>
                       </form>
                     <% } else if (canBlockItem) { %>
