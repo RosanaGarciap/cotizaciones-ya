@@ -419,4 +419,4 @@ export function quoterManagementMiddleware(options = {}) {
   };
 }
 
-export default quoterManagementMiddleware;
+export default sessionGuard;
