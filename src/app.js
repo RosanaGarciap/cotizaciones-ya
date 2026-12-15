@@ -8,7 +8,7 @@ import authRoutes from './modules/auth/auth.routes.js';
 import itemsRoutes from './modules/items/items.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import quoterManagementRoutes from './modules/quoter_management/quotermg.routes.js';
-import { sessionGuard } from './middlewares/sessionGuard.middleware.js'; // Al mismo nivel que modules
+import { sessionGuard } from './middleware/sessionGuard.middleware.js'; // Al mismo nivel que modules
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
