@@ -9,7 +9,7 @@ import { pool } from '../db/pool.js';
 import authRoutes from './modules/auth/auth.routes.js';
 import itemsRoutes from './modules/items/items.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
-import quoterManagementRoutes from './modules/quoter_management/quotermg.routes.js';
+import quotermgRoutes from './modules/quoter_management/quotermg.routes.js';
 import { sessionGuard } from './middlewares/sessionGuard.middleware.js'; // Al mismo nivel que modules
 
 const __filename = fileURLToPath(import.meta.url);
@@ -74,7 +74,7 @@ app.use(sessionGuard());
 // Mounts dashboard, items, and quoter management routes.
 app.use(dashboardRoutes);
 app.use('/items', itemsRoutes);
-app.use('/dashboard', quoterManagementRoutes);
+app.use('/dashboard', quotermgRoutes);
 // Central error handler so unhandled route or middleware errors return a clean 500 response.
 app.use((err, req, res, next) => {
   console.error(err);

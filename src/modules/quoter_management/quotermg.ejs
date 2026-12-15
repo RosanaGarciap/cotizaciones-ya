@@ -11,11 +11,19 @@
 <body class="bg-light">
 
   <%
-    const qUser = typeof user !== 'undefined' && user ? user : {};
-    const qEmpresa = qUser.empresa_nombre || 'Mi Empresa';
-    const qSlug = String(qEmpresa)
-      .trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'empresa';
-    const qItemsUrl = `/items/${qSlug}`;
+    const currentUser = typeof user !== 'undefined' && user ? user : {};
+    const rol = String(currentUser.rol || '').toLowerCase().trim();
+    const isSuperuser = rol === 'superusuario' || rol === 'admin';
+    const isCotizador = rol === 'cotizador';
+    const isRegente = rol === 'regente';
+
+    const empresaNombreSafe = typeof empresaNombre !== 'undefined' && empresaNombre
+      ? empresaNombre
+      : (currentUser.empresa_nombre || 'Mi Empresa');
+
+    const itemsHref = isSuperuser
+      ? '/items/global'
+      : `/items/${encodeURIComponent(empresaNombreSafe)}`;
 
     const listaCotizaciones = Array.isArray(typeof cotizaciones !== 'undefined' ? cotizaciones : null)
       ? cotizaciones
@@ -49,12 +57,16 @@
         <a class="nav-link" href="/dashboard/resume">
           <i class="bi bi-grid me-2"></i>Resumen general
         </a>
-        <a class="nav-link" href="<%= qItemsUrl %>">
-          <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
-        </a>
-        <a class="nav-link active fw-semibold" href="/dashboard/cotizaciones">
-          <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
-        </a>
+        <% if (isCotizador || isRegente || isSuperuser) { %>
+          <a class="nav-link" href="<%= itemsHref %>">
+            <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
+          </a>
+        <% } %>
+        <% if (isCotizador) { %>
+          <a class="nav-link active fw-semibold" href="/dashboard/cotizaciones">
+            <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
+          </a>
+        <% } %>
       </nav>
       <form method="POST" action="/logout" class="mt-4">
         <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill w-100">
@@ -77,12 +89,16 @@
             <a class="nav-link" href="/dashboard/resume">
               <i class="bi bi-grid me-2"></i>Resumen general
             </a>
-            <a class="nav-link" href="<%= qItemsUrl %>">
-              <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
-            </a>
-            <a class="nav-link active" href="/dashboard/cotizaciones">
-              <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
-            </a>
+            <% if (isCotizador || isRegente || isSuperuser) { %>
+              <a class="nav-link" href="<%= itemsHref %>">
+                <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
+              </a>
+            <% } %>
+            <% if (isCotizador) { %>
+              <a class="nav-link active" href="/dashboard/cotizaciones">
+                <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
+              </a>
+            <% } %>
           </nav>
 
           <form method="POST" action="/logout" class="mt-4">
@@ -95,242 +111,206 @@
 
       <!-- Contenido principal -->
       <main class="col-12 col-lg-9 col-xl-10 p-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-          <div>
-            <h1 class="h3 fw-bold mb-1">Gestionar cotizaciones</h1>
-            <p class="text-muted mb-0">Crea, consulta y descarga cotizaciones de <%= qEmpresa %></p>
+        <% if (!isCotizador) { %>
+          <div class="alert alert-warning rounded-4 shadow-sm" role="alert">
+            <h1 class="h5 fw-bold mb-1">Acceso restringido al rol Cotizador</h1>
+            <p class="mb-2">Tu rol actual (<strong><%= rol || 'sin rol' %></strong>) no tiene permisos para gestionar cotizaciones.</p>
+            <a href="/dashboard/resume" class="btn btn-primary btn-sm rounded-pill px-3">
+              Volver al resumen general
+            </a>
           </div>
-          <button
-            class="btn btn-primary rounded-pill px-4"
-            type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#newQuoteCollapse"
-            aria-expanded="false"
-            aria-controls="newQuoteCollapse"
-          >
-            <i class="bi bi-plus-lg me-2"></i>Nueva cotización
-          </button>
-        </div>
-
-        <% if (typeof success !== 'undefined' && success) { %>
-          <div class="alert alert-success alert-dismissible fade show rounded-3" role="alert">
-            <i class="bi bi-check-circle me-2"></i><%= success %>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-          </div>
-        <% } %>
-
-        <% if ((typeof error !== 'undefined' && error) || (typeof errorMessage !== 'undefined' && errorMessage)) { %>
-          <div class="alert alert-danger alert-dismissible fade show rounded-3" role="alert">
-            <i class="bi bi-exclamation-triangle me-2"></i><%= error || errorMessage %>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-          </div>
-        <% } %>
-
-        <!-- Formulario colapsable: Nueva cotización -->
-        <div class="collapse mb-4" id="newQuoteCollapse">
-          <div class="card border-0 shadow-sm rounded-4">
-            <div class="card-body p-4">
-              <h2 class="h5 fw-bold mb-3">Crear nueva cotización</h2>
-
-              <form method="POST" action="/dashboard/cotizaciones" id="createQuoteForm">
-                <div class="row g-3 mb-3">
-                  <div class="col-12 col-md-4">
-                    <label for="cliente_nombre" class="form-label fw-semibold">Nombre del cliente</label>
-                    <input
-                      type="text"
-                      class="form-control"
-                      id="cliente_nombre"
-                      name="cliente_nombre"
-                      placeholder="Ej. Inversiones Alfa C.A."
-                    />
-                  </div>
-                  <div class="col-12 col-md-4">
-                    <label for="cliente_correo" class="form-label fw-semibold">Correo electrónico</label>
-                    <input
-                      type="email"
-                      class="form-control"
-                      id="cliente_correo"
-                      name="cliente_correo"
-                      placeholder="cliente@empresa.com"
-                    />
-                  </div>
-                  <div class="col-12 col-md-4">
-                    <label for="cliente_telefono" class="form-label fw-semibold">Teléfono</label>
-                    <input
-                      type="text"
-                      class="form-control"
-                      id="cliente_telefono"
-                      name="cliente_telefono"
-                      placeholder="0414-0000000"
-                    />
-                  </div>
-                </div>
-
-                <!-- Líneas de productos / servicios -->
-                <div class="mb-3">
-                  <div class="d-flex justify-content-between align-items-center mb-2">
-                    <label class="form-label fw-semibold mb-0">Productos o servicios *</label>
-                    <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="addQuoteRowBtn">
-                      <i class="bi bi-plus-circle me-1"></i>Agregar ítem
-                    </button>
-                  </div>
-
-                  <div class="table-responsive">
-                    <table class="table table-bordered align-middle mb-0" id="quoteLinesTable">
-                      <thead class="table-light">
-                        <tr>
-                          <th style="width: 48%;">Ítem del catálogo</th>
-                          <th style="width: 16%;">Cantidad</th>
-                          <th style="width: 18%;">Precio unit.</th>
-                          <th style="width: 14%;">Subtotal (c/ IVA)</th>
-                          <th style="width: 4%;"></th>
-                        </tr>
-                      </thead>
-                      <tbody id="quoteLinesBody">
-                        <tr class="quote-line-row">
-                          <td>
-                            <select class="form-select item-select" name="items[]" required>
-                              <option value="" data-precio="0" data-iva="0" selected disabled>Selecciona un producto o servicio...</option>
-                              <% catalogoItems.forEach((item) => {
-                                const precioBase = Number(item.precio ?? item.precio_unitario ?? 0);
-                                const ivaPct = Number(item.iva ?? 16);
-                              %>
-                                <option
-                                  value="<%= item.id ?? item.item_id %>"
-                                  data-precio="<%= precioBase %>"
-                                  data-iva="<%= ivaPct %>"
-                                >
-                                  <%= item.nombre %> (<%= item.tipo ?? item.tipo_item ?? 'Ítem' %>) - $<%= precioBase.toFixed(2) %> + <%= ivaPct %>% IVA
-                                </option>
-                              <% }) %>
-                            </select>
-                          </td>
-                          <td>
-                            <input
-                              type="number"
-                              class="form-control item-qty"
-                              name="cantidades[]"
-                              min="1"
-                              value="1"
-                              required
-                            />
-                          </td>
-                          <td>
-                            <input
-                              type="text"
-                              class="form-control-plaintext text-end item-unit-price"
-                              value="$0.00"
-                              readonly
-                            />
-                          </td>
-                          <td>
-                            <input
-                              type="text"
-                              class="form-control-plaintext text-end fw-semibold item-subtotal"
-                              value="$0.00"
-                              readonly
-                            />
-                          </td>
-                          <td class="text-center">
-                            <button type="button" class="btn btn-link text-danger p-0 remove-line-btn" title="Quitar línea">
-                              <i class="bi bi-trash"></i>
-                            </button>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div class="row g-3 align-items-end">
-                  <div class="col-12 col-md-8">
-                    <label for="observaciones" class="form-label fw-semibold">Observaciones o condiciones</label>
-                    <input
-                      type="text"
-                      class="form-control"
-                      id="observaciones"
-                      name="observaciones"
-                      placeholder="Validez de la oferta, tiempo de entrega, notas..."
-                    />
-                  </div>
-                  <div class="col-12 col-md-4 text-md-end">
-                    <span class="text-muted d-block small">Total estimado (con IVA)</span>
-                    <span class="h4 fw-bold text-primary" id="quoteGrandTotal">$0.00</span>
-                  </div>
-                </div>
-
-                <div class="d-flex justify-content-end gap-2 mt-4">
-                  <button
-                    type="button"
-                    class="btn btn-light rounded-pill px-4"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#newQuoteCollapse"
-                  >
-                    Cancelar
-                  </button>
-                  <button type="submit" class="btn btn-primary rounded-pill px-4">
-                    <i class="bi bi-file-earmark-pdf me-2"></i>Guardar y generar PDF
-                  </button>
-                </div>
-              </form>
+        <% } else { %>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+            <div>
+              <h1 class="h3 fw-bold mb-1">Gestionar cotizaciones</h1>
+              <p class="text-muted mb-0">Crea, consulta y genera cotizaciones en PDF de <%= empresaNombreSafe %></p>
             </div>
+            <button
+              class="btn btn-primary rounded-pill px-4"
+              type="button"
+              data-bs-toggle="collapse"
+              data-bs-target="#newQuoteCollapse"
+              aria-expanded="false"
+              aria-controls="newQuoteCollapse"
+            >
+              <i class="bi bi-plus-lg me-2"></i>Nueva cotización
+            </button>
           </div>
-        </div>
 
-        <!-- Barra de búsqueda -->
-        <div class="card border-0 shadow-sm rounded-4">
-          <div class="card-body p-4">
-            <div class="row g-2 mb-3">
-              <div class="col-12 col-md-6">
-                <div class="input-group">
-                  <span class="input-group-text bg-white border-end-0">
-                    <i class="bi bi-search text-muted"></i>
-                  </span>
-                  <input
-                    type="text"
-                    class="form-control border-start-0"
-                    id="quoteSearchInput"
-                    placeholder="Buscar por número de cotización..."
-                  />
-                </div>
+          <% if (typeof success !== 'undefined' && success) { %>
+            <div class="alert alert-success alert-dismissible fade show rounded-3" role="alert">
+              <i class="bi bi-check-circle me-2"></i><%= success %>
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
+          <% } %>
+
+          <% if ((typeof error !== 'undefined' && error) || (typeof errorMessage !== 'undefined' && errorMessage)) { %>
+            <div class="alert alert-danger alert-dismissible fade show rounded-3" role="alert">
+              <i class="bi bi-exclamation-triangle me-2"></i><%= error || errorMessage %>
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
+          <% } %>
+
+          <!-- Formulario colapsable: Nueva cotización -->
+          <div class="collapse mb-4" id="newQuoteCollapse">
+            <div class="card border-0 shadow-sm rounded-4">
+              <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Crear nueva cotización</h2>
+
+                <form method="POST" action="/dashboard/cotizaciones" id="createQuoteForm">
+                  <div class="mb-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <label class="form-label fw-semibold mb-0">Productos o servicios aprobados *</label>
+                      <button type="button" class="btn btn-outline-primary btn-sm rounded-pill" id="addQuoteRowBtn">
+                        <i class="bi bi-plus-circle me-1"></i>Agregar ítem
+                      </button>
+                    </div>
+
+                    <div class="table-responsive">
+                      <table class="table table-bordered align-middle mb-0" id="quoteLinesTable">
+                        <thead class="table-light">
+                          <tr>
+                            <th style="width: 48%;">Ítem del catálogo</th>
+                            <th style="width: 16%;">Cantidad</th>
+                            <th style="width: 18%;">Precio unit.</th>
+                            <th style="width: 14%;">Subtotal (c/ IVA)</th>
+                            <th style="width: 4%;"></th>
+                          </tr>
+                        </thead>
+                        <tbody id="quoteLinesBody">
+                          <tr class="quote-line-row">
+                            <td>
+                              <select class="form-select item-select" name="items[]" required>
+                                <option value="" data-precio="0" data-iva="0" selected disabled>Selecciona un producto o servicio...</option>
+                                <% catalogoItems.forEach((item) => {
+                                  const precioBase = Number(item.precio ?? item.precio_unitario ?? 0);
+                                  const ivaPct = Number(item.iva ?? 16);
+                                %>
+                                  <option
+                                    value="<%= item.id ?? item.item_id %>"
+                                    data-precio="<%= precioBase %>"
+                                    data-iva="<%= ivaPct %>"
+                                  >
+                                    <%= item.nombre %> (<%= item.tipo ?? item.tipo_item ?? 'Ítem' %>) - $<%= precioBase.toFixed(2) %> + <%= ivaPct %>% IVA
+                                  </option>
+                                <% }) %>
+                              </select>
+                            </td>
+                            <td>
+                              <input
+                                type="number"
+                                class="form-control item-qty"
+                                name="cantidades[]"
+                                min="1"
+                                value="1"
+                                required
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                class="form-control-plaintext text-end item-unit-price"
+                                value="$0.00"
+                                readonly
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                class="form-control-plaintext text-end fw-semibold item-subtotal"
+                                value="$0.00"
+                                readonly
+                              />
+                            </td>
+                            <td class="text-center">
+                              <button type="button" class="btn btn-link text-danger p-0 remove-line-btn" title="Quitar línea">
+                                <i class="bi bi-trash"></i>
+                              </button>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div class="d-flex justify-content-between align-items-center mt-4">
+                    <div>
+                      <span class="text-muted small d-block">Total estimado (con IVA)</span>
+                      <span class="h4 fw-bold text-primary mb-0" id="quoteGrandTotal">$0.00</span>
+                    </div>
+                    <div class="d-flex gap-2">
+                      <button
+                        type="button"
+                        class="btn btn-light rounded-pill px-4"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#newQuoteCollapse"
+                      >
+                        Cancelar
+                      </button>
+                      <button type="submit" class="btn btn-primary rounded-pill px-4">
+                        <i class="bi bi-file-earmark-pdf me-2"></i>Guardar y generar PDF
+                      </button>
+                    </div>
+                  </div>
+                </form>
               </div>
             </div>
+          </div>
 
-            <!-- Tabla de cotizaciones -->
-            <div class="table-responsive">
-              <table class="table table-hover align-middle mb-0" id="quotesTable">
-                <thead class="table-light">
-                  <tr>
-                    <th>#</th>
-                    <th>Fecha de creación</th>
-                    <th class="text-end">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <% if (listaCotizaciones.length === 0) { %>
+          <!-- Listado de cotizaciones registradas -->
+          <div class="card border-0 shadow-sm rounded-4">
+            <div class="card-body p-4">
+              <div class="row g-2 mb-3">
+                <div class="col-12 col-md-6">
+                  <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0">
+                      <i class="bi bi-search text-muted"></i>
+                    </span>
+                    <input
+                      type="text"
+                      class="form-control border-start-0"
+                      id="quoteSearchInput"
+                      placeholder="Buscar por número de cotización..."
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0" id="quotesTable">
+                  <thead class="table-light">
                     <tr>
-                      <td colspan="3" class="text-center text-muted py-4">
-                        No hay cotizaciones registradas todavía. Haz clic en <strong>Nueva cotización</strong> para crear la primera.
-                      </td>
+                      <th>#</th>
+                      <th>Fecha de creación</th>
+                      <th class="text-end">Total</th>
                     </tr>
-                  <% } else { %>
-                    <% listaCotizaciones.forEach((cot) => { %>
+                  </thead>
+                  <tbody>
+                    <% if (listaCotizaciones.length === 0) { %>
                       <tr>
-                        <td class="fw-semibold">#<%= cot.id ?? cot.cotizacion_id %></td>
-                        <td>
-                          <%= cot.creado_en ? new Date(cot.creado_en).toLocaleString('es-VE') : '-' %>
-                        </td>
-                        <td class="text-end fw-semibold">
-                          $<%= Number(cot.total || 0).toFixed(2) %>
+                        <td colspan="3" class="text-center text-muted py-4">
+                          No hay cotizaciones registradas todavía. Haz clic en <strong>Nueva cotización</strong> para crear la primera.
                         </td>
                       </tr>
-                    <% }) %>
-                  <% } %>
-                </tbody>
-              </table>
+                    <% } else { %>
+                      <% listaCotizaciones.forEach((cot) => { %>
+                        <tr>
+                          <td class="fw-semibold">#<%= cot.id ?? cot.cotizacion_id %></td>
+                          <td>
+                            <%= cot.creado_en ? new Date(cot.creado_en).toLocaleString('es-VE') : '-' %>
+                          </td>
+                          <td class="text-end fw-semibold">
+                            $<%= Number(cot.total || 0).toFixed(2) %>
+                          </td>
+                        </tr>
+                      <% }) %>
+                    <% } %>
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
-        </div>
+        <% } %>
       </main>
     </div>
   </div>
@@ -343,6 +323,7 @@
       const grandTotalEl = document.getElementById('quoteGrandTotal');
 
       function recalculateTotals() {
+        if (!linesBody || !grandTotalEl) return;
         let grandTotal = 0;
         const rows = linesBody.querySelectorAll('.quote-line-row');
 
