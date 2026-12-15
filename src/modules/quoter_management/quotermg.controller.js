@@ -14,28 +14,31 @@ export async function renderQuoterManagement(req, res, next) {
     const empresaId = Number(currentUser.empresa_id);
 
     const itemsQuery = `
-      SELECT
-        ic.item_id AS id,
-        ic.tipo_item AS tipo,
-        COALESCE(p.nombre, s.nombre) AS nombre,
-        p.marca AS marca,
-        p.fabricante AS fabricante,
-        s.descripcion AS descripcion,
-        COALESCE(p.precio, s.precio, 0) AS precio,
-        COALESCE(p.iva, s.iva, 16) AS iva,
-        COALESCE(p.activo, s.activo, false) AS activo,
-        COALESCE(p.estado_aprobacion, s.estado_aprobacion, '') AS estado_aprobacion
-      FROM item_company ic
-      LEFT JOIN producto p
-        ON ic.tipo_item = 'producto' AND p.item_id = ic.item_id
-      LEFT JOIN servicio s
-        ON ic.tipo_item = 'servicio' AND s.item_id = ic.item_id
-      WHERE ic.empresa_id = $1
-        AND COALESCE(p.activo, s.activo, false) = TRUE
-        AND LOWER(COALESCE(p.estado_aprobacion, s.estado_aprobacion, '')) = 'aprobado'
-      ORDER BY nombre ASC
-    `;
-
+  SELECT
+    ic.item_id AS id,
+    ic.tipo_item AS tipo,
+    COALESCE(p.nombre, s.nombre) AS nombre,
+    p.marca AS marca,
+    p.fabricante AS fabricante,
+    s.descripcion AS descripcion,
+    COALESCE(p.precio_unitario, s.precio_unitario, 0) AS precio,
+    COALESCE(cp.iva_porcentaje, cs.iva_porcentaje, 16) AS iva,
+    COALESCE(p.activo, s.activo, false) AS activo,
+    COALESCE(p.estado_aprobacion, s.estado_aprobacion, '') AS estado_aprobacion
+  FROM item_company ic
+  LEFT JOIN producto p
+    ON ic.tipo_item = 'producto' AND p.item_id = ic.item_id
+  LEFT JOIN categorias cp
+    ON cp.id = p.categoria_id
+  LEFT JOIN servicio s
+    ON ic.tipo_item = 'servicio' AND s.item_id = ic.item_id
+  LEFT JOIN categorias cs
+    ON cs.id = s.categoria_id
+  WHERE ic.empresa_id = $1
+    AND COALESCE(p.activo, s.activo, false) = TRUE
+    AND LOWER(COALESCE(p.estado_aprobacion, s.estado_aprobacion, '')) = 'aprobado'
+  ORDER BY nombre ASC
+`;
     const quotesQuery = `
       SELECT
         id,
