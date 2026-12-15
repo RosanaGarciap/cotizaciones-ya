@@ -330,3 +330,122 @@ export async function createAndGeneratePdf(req, res, next) {
     client.release();
   }
 }
+
+/**
+ * GET /dashboard/cotizaciones/:id/pdf
+ * Verifica pertenencia a la empresa del usuario, genera/recupera el PDF
+ * desde `cotizaciones` + `detalle_cotizacion` y fuerza su descarga.
+ */
+export async function downloadQuotePdf(req, res, next) {
+  try {
+    const currentUser = req.session.user;
+    const empresaId = Number(currentUser.empresa_id);
+    const cotizacionId = Number.parseInt(req.params.id, 10);
+
+    if (!Number.isInteger(cotizacionId) || cotizacionId <= 0) {
+      return res.status(400).send('Identificador de cotización inválido.');
+    }
+
+    const quoteRes = await pool.query(
+      `SELECT
+         id,
+         empresa_id,
+         codigo,
+         cliente_nombre,
+         fecha_emision,
+         subtotal_sin_iva,
+         total_iva,
+         total_con_iva
+       FROM cotizaciones
+       WHERE id = $1 AND empresa_id = $2
+       LIMIT 1`,
+      [cotizacionId, empresaId]
+    );
+
+    const quote = quoteRes.rows[0];
+    if (!quote) {
+      return res.status(404).send('Cotización no encontrada o no pertenece a tu empresa.');
+    }
+
+    const detailsRes = await pool.query(
+      `SELECT
+         nombre_snapshot,
+         categoria_snapshot,
+         iva_porcentaje_snapshot,
+         cantidad,
+         precio_unitario_snapshot,
+         subtotal_linea,
+         iva_linea,
+         total_linea
+       FROM detalle_cotizacion
+       WHERE cotizacion_id = $1 AND empresa_id = $2
+       ORDER BY id ASC`,
+      [cotizacionId, empresaId]
+    );
+
+    const codigoFinal = quote.codigo || `COT-${String(quote.id).padStart(6, '0')}`;
+    const pdfDir = path.resolve('storage/cotizaciones');
+    fs.mkdirSync(pdfDir, { recursive: true });
+    const pdfFilePath = path.join(pdfDir, `${codigoFinal}.pdf`);
+
+    await new Promise((resolve, reject) => {
+      const doc = new PDFDocument({ margin: 40, size: 'A4' });
+      const writeStream = fs.createWriteStream(pdfFilePath);
+
+      doc.pipe(writeStream);
+
+      doc.fontSize(18).font('Helvetica-Bold').text(`Cotización ${codigoFinal}`);
+      doc.moveDown(0.4);
+      doc.fontSize(10).font('Helvetica').text(`Empresa: ${currentUser.empresa_nombre || 'Mi Empresa'}`);
+      doc.text(`Cliente: ${quote.cliente_nombre || 'Cliente General'}`);
+      if (quote.fecha_emision) {
+        doc.text(`Fecha de emisión: ${new Date(quote.fecha_emision).toLocaleString('es-VE')}`);
+      }
+      doc.moveDown(1);
+
+      doc.fontSize(10).font('Helvetica-Bold');
+      const headerY = doc.y;
+      doc.text('Nombre', 40, headerY, { width: 190 });
+      doc.text('Precio', 235, headerY, { width: 75 });
+      doc.text('IVA', 315, headerY, { width: 55 });
+      doc.text('Cant.', 375, headerY, { width: 60 });
+      doc.text('Total', 440, headerY, { width: 115, align: 'right' });
+      doc.moveDown(0.6);
+
+      doc.font('Helvetica');
+      for (const det of detailsRes.rows) {
+        const rowY = doc.y;
+        doc.text(det.nombre_snapshot, 40, rowY, { width: 190 });
+        doc.text(`${Number(det.precio_unitario_snapshot).toFixed(2)} USD`, 235, rowY, { width: 75 });
+        doc.text(`${Number(det.iva_porcentaje_snapshot)}%`, 315, rowY, { width: 55 });
+        doc.text(`${Number(det.cantidad)}`, 375, rowY, { width: 60 });
+        doc.text(`${Number(det.total_linea).toFixed(2)} USD`, 440, rowY, { width: 115, align: 'right' });
+        doc.moveDown(0.8);
+      }
+
+      doc.moveDown(1);
+      doc.fontSize(10).font('Helvetica').text(
+        `Subtotal sin IVA: ${Number(quote.subtotal_sin_iva).toFixed(2)} USD`,
+        { align: 'right' }
+      );
+      doc.text(
+        `Total IVA: ${Number(quote.total_iva).toFixed(2)} USD`,
+        { align: 'right' }
+      );
+      doc.moveDown(0.3);
+      doc.fontSize(13).font('Helvetica-Bold').text(
+        `Precio total de la cotización: ${Number(quote.total_con_iva).toFixed(2)} USD`,
+        { align: 'right' }
+      );
+
+      doc.end();
+
+      writeStream.on('finish', resolve);
+      writeStream.on('error', reject);
+    });
+
+    return res.download(pdfFilePath, `${codigoFinal}.pdf`);
+  } catch (err) {
+    return next(err);
+  }
+}

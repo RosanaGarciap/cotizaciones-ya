@@ -39,49 +39,30 @@
         <i class="bi bi-file-earmark-text me-2"></i>Cotizaciones Ya!
       </p>
       <nav class="nav flex-column gap-1">
-        <a class="nav-link active" href="/dashboard/resume">
+        <a class="nav-link" href="/dashboard/resume">
           <i class="bi bi-grid me-2"></i>Resumen general
         </a>
+        <a class="nav-link active" href="<%= baseRoute %>">
+          <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
+        </a>
 
-        <% if (canViewItemsTable) { %>
-          <a class="nav-link" href="<%= itemsHref %>">
-            <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
+        <% if (isCotizador) { %>
+          <a class="nav-link" href="/dashboard/cotizaciones">
+            <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
           </a>
         <% } %>
 
-        <a class="nav-link" href="/dashboard/cotizaciones">
-          <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
-        </a>
-
-        <!-- Opción bloqueada temporalmente: tabla de promociones aún no creada -->
-        <span
-          class="nav-link disabled d-flex justify-content-between align-items-center opacity-75"
-          aria-disabled="true"
-          title="Módulo en desarrollo"
-        >
-          <span><i class="bi bi-megaphone me-2"></i>Ofertas y promociones</span>
-          <span class="badge rounded-pill text-bg-light border text-secondary fw-normal" style="font-size: 0.7rem;">
-            Próximamente
-          </span>
-        </span>
-
-        <a class="nav-link" href="/dashboard/mensajes">
-          <i class="bi bi-chat-dots me-2"></i>Personalizar mensajes
-        </a>
-
-        <% if (isSuperuser) { %>
-          <a class="nav-link" href="/dashboard/empresas">
-            <i class="bi bi-building me-2"></i>Empresas registradas
-          </a>
-        <% } else { %>
-          <a class="nav-link" href="/dashboard/empresa">
-            <i class="bi bi-building me-2"></i>Datos de mi empresa
+        <% if (isRegente) { %>
+          <a class="nav-link" href="/cotizadores">
+            <i class="bi bi-people me-2"></i>Cotizadores
           </a>
         <% } %>
 
-        <a class="nav-link" href="/dashboard/configuracion">
-          <i class="bi bi-gear me-2"></i>Configuración
-        </a>
+        <% if (isRegente || isSuperuser) { %>
+          <a class="nav-link" href="/configuracion">
+            <i class="bi bi-gear me-2"></i>Configuración
+          </a>
+        <% } %>
       </nav>
       <form method="POST" action="/logout" class="mt-3">
         <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill w-100">
