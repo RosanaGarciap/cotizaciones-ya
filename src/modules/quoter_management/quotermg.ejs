@@ -52,7 +52,7 @@
         <a class="nav-link" href="<%= qItemsUrl %>">
           <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
         </a>
-        <a class="nav-link active fw-semibold" href="/cotizaciones">
+        <a class="nav-link active fw-semibold" href="/dashboard/cotizaciones">
           <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
         </a>
       </nav>
@@ -80,7 +80,7 @@
             <a class="nav-link" href="<%= qItemsUrl %>">
               <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
             </a>
-            <a class="nav-link active" href="/cotizaciones">
+            <a class="nav-link active" href="/dashboard/cotizaciones">
               <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
             </a>
           </nav>
@@ -112,7 +112,6 @@
           </button>
         </div>
 
-        <!-- Alertas de feedback -->
         <% if (typeof success !== 'undefined' && success) { %>
           <div class="alert alert-success alert-dismissible fade show rounded-3" role="alert">
             <i class="bi bi-check-circle me-2"></i><%= success %>
@@ -120,9 +119,9 @@
           </div>
         <% } %>
 
-        <% if (typeof error !== 'undefined' && error) { %>
+        <% if ((typeof error !== 'undefined' && error) || (typeof errorMessage !== 'undefined' && errorMessage)) { %>
           <div class="alert alert-danger alert-dismissible fade show rounded-3" role="alert">
-            <i class="bi bi-exclamation-triangle me-2"></i><%= error %>
+            <i class="bi bi-exclamation-triangle me-2"></i><%= error || errorMessage %>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
           </div>
         <% } %>
@@ -133,17 +132,16 @@
             <div class="card-body p-4">
               <h2 class="h5 fw-bold mb-3">Crear nueva cotización</h2>
 
-              <form method="POST" action="/cotizaciones" id="createQuoteForm">
+              <form method="POST" action="/dashboard/cotizaciones" id="createQuoteForm">
                 <div class="row g-3 mb-3">
                   <div class="col-12 col-md-4">
-                    <label for="cliente_nombre" class="form-label fw-semibold">Nombre del cliente *</label>
+                    <label for="cliente_nombre" class="form-label fw-semibold">Nombre del cliente</label>
                     <input
                       type="text"
                       class="form-control"
                       id="cliente_nombre"
                       name="cliente_nombre"
                       placeholder="Ej. Inversiones Alfa C.A."
-                      required
                     />
                   </div>
                   <div class="col-12 col-md-4">
@@ -184,7 +182,7 @@
                           <th style="width: 48%;">Ítem del catálogo</th>
                           <th style="width: 16%;">Cantidad</th>
                           <th style="width: 18%;">Precio unit.</th>
-                          <th style="width: 14%;">Subtotal</th>
+                          <th style="width: 14%;">Subtotal (c/ IVA)</th>
                           <th style="width: 4%;"></th>
                         </tr>
                       </thead>
@@ -192,13 +190,17 @@
                         <tr class="quote-line-row">
                           <td>
                             <select class="form-select item-select" name="items[]" required>
-                              <option value="" data-precio="0" selected disabled>Selecciona un producto o servicio...</option>
-                              <% catalogoItems.forEach((item) => { %>
+                              <option value="" data-precio="0" data-iva="0" selected disabled>Selecciona un producto o servicio...</option>
+                              <% catalogoItems.forEach((item) => {
+                                const precioBase = Number(item.precio ?? item.precio_unitario ?? 0);
+                                const ivaPct = Number(item.iva ?? 16);
+                              %>
                                 <option
-                                  value="<%= item.item_id || item.id %>"
-                                  data-precio="<%= Number(item.precio_unitario || item.precio || 0) %>"
+                                  value="<%= item.id ?? item.item_id %>"
+                                  data-precio="<%= precioBase %>"
+                                  data-iva="<%= ivaPct %>"
                                 >
-                                  <%= item.nombre %> (<%= item.tipo_item || item.tipo || 'Ítem' %>) - $<%= Number(item.precio_unitario || item.precio || 0).toFixed(2) %>
+                                  <%= item.nombre %> (<%= item.tipo ?? item.tipo_item ?? 'Ítem' %>) - $<%= precioBase.toFixed(2) %> + <%= ivaPct %>% IVA
                                 </option>
                               <% }) %>
                             </select>
@@ -252,7 +254,7 @@
                     />
                   </div>
                   <div class="col-12 col-md-4 text-md-end">
-                    <span class="text-muted d-block small">Total estimado</span>
+                    <span class="text-muted d-block small">Total estimado (con IVA)</span>
                     <span class="h4 fw-bold text-primary" id="quoteGrandTotal">$0.00</span>
                   </div>
                 </div>
@@ -267,7 +269,7 @@
                     Cancelar
                   </button>
                   <button type="submit" class="btn btn-primary rounded-pill px-4">
-                    <i class="bi bi-save me-2"></i>Guardar cotización
+                    <i class="bi bi-file-earmark-pdf me-2"></i>Guardar y generar PDF
                   </button>
                 </div>
               </form>
@@ -275,7 +277,7 @@
           </div>
         </div>
 
-        <!-- Barra de búsqueda y filtro -->
+        <!-- Barra de búsqueda -->
         <div class="card border-0 shadow-sm rounded-4">
           <div class="card-body p-4">
             <div class="row g-2 mb-3">
@@ -288,18 +290,9 @@
                     type="text"
                     class="form-control border-start-0"
                     id="quoteSearchInput"
-                    placeholder="Buscar por cliente o número de cotización..."
+                    placeholder="Buscar por número de cotización..."
                   />
                 </div>
-              </div>
-              <div class="col-12 col-md-3">
-                <select class="form-select" id="quoteStatusFilter">
-                  <option value="">Todos los estados</option>
-                  <option value="pendiente">Pendiente</option>
-                  <option value="enviada">Enviada</option>
-                  <option value="aprobada">Aprobada</option>
-                  <option value="rechazada">Rechazada</option>
-                </select>
               </div>
             </div>
 
@@ -309,56 +302,26 @@
                 <thead class="table-light">
                   <tr>
                     <th>#</th>
-                    <th>Cliente</th>
-                    <th>Fecha</th>
+                    <th>Fecha de creación</th>
                     <th class="text-end">Total</th>
-                    <th>Estado</th>
-                    <th class="text-end">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
                   <% if (listaCotizaciones.length === 0) { %>
                     <tr>
-                      <td colspan="6" class="text-center text-muted py-4">
+                      <td colspan="3" class="text-center text-muted py-4">
                         No hay cotizaciones registradas todavía. Haz clic en <strong>Nueva cotización</strong> para crear la primera.
                       </td>
                     </tr>
                   <% } else { %>
-                    <% listaCotizaciones.forEach((cot) => {
-                      const estadoRaw = String(cot.estado || 'pendiente').toLowerCase();
-                      let badgeClass = 'text-bg-secondary';
-                      if (estadoRaw === 'aprobada') badgeClass = 'text-bg-success';
-                      else if (estadoRaw === 'enviada') badgeClass = 'text-bg-primary';
-                      else if (estadoRaw === 'pendiente') badgeClass = 'text-bg-warning';
-                      else if (estadoRaw === 'rechazada') badgeClass = 'text-bg-danger';
-                    %>
-                      <tr data-estado="<%= estadoRaw %>">
-                        <td class="fw-semibold">#<%= cot.cotizacion_id || cot.id %></td>
+                    <% listaCotizaciones.forEach((cot) => { %>
+                      <tr>
+                        <td class="fw-semibold">#<%= cot.id ?? cot.cotizacion_id %></td>
                         <td>
-                          <div class="fw-semibold"><%= cot.cliente_nombre || 'Cliente sin nombre' %></div>
-                          <% if (cot.cliente_correo) { %>
-                            <small class="text-muted"><%= cot.cliente_correo %></small>
-                          <% } %>
-                        </td>
-                        <td>
-                          <%= cot.creado_en ? new Date(cot.creado_en).toLocaleDateString('es-VE') : '-' %>
+                          <%= cot.creado_en ? new Date(cot.creado_en).toLocaleString('es-VE') : '-' %>
                         </td>
                         <td class="text-end fw-semibold">
                           $<%= Number(cot.total || 0).toFixed(2) %>
-                        </td>
-                        <td>
-                          <span class="badge rounded-pill <%= badgeClass %> text-capitalize">
-                            <%= estadoRaw %>
-                          </span>
-                        </td>
-                        <td class="text-end">
-                          <a
-                            href="/cotizaciones/<%= cot.cotizacion_id || cot.id %>/pdf"
-                            class="btn btn-outline-primary btn-sm rounded-pill"
-                            title="Descargar PDF"
-                          >
-                            <i class="bi bi-file-earmark-pdf me-1"></i>PDF
-                          </a>
                         </td>
                       </tr>
                     <% }) %>
@@ -391,12 +354,13 @@
 
           const selectedOption = select.options[select.selectedIndex];
           const unitPrice = selectedOption ? parseFloat(selectedOption.dataset.precio || '0') : 0;
+          const ivaPct = selectedOption ? parseFloat(selectedOption.dataset.iva || '0') : 0;
           const qty = Math.max(1, parseInt(qtyInput.value || '1', 10));
-          const subtotal = unitPrice * qty;
+          const subtotalConIva = unitPrice * qty * (1 + ivaPct / 100);
 
           unitPriceEl.value = `$${unitPrice.toFixed(2)}`;
-          subtotalEl.value = `$${subtotal.toFixed(2)}`;
-          grandTotal += subtotal;
+          subtotalEl.value = `$${subtotalConIva.toFixed(2)}`;
+          grandTotal += subtotalConIva;
         });
 
         grandTotalEl.textContent = `$${grandTotal.toFixed(2)}`;
@@ -436,28 +400,19 @@
         });
       }
 
-      // Filtro en vivo de la tabla de cotizaciones
       const searchInput = document.getElementById('quoteSearchInput');
-      const statusFilter = document.getElementById('quoteStatusFilter');
       const quotesTable = document.getElementById('quotesTable');
 
-      function filterQuotes() {
+      searchInput?.addEventListener('input', () => {
         if (!quotesTable) return;
-        const term = (searchInput?.value || '').toLowerCase().trim();
-        const status = (statusFilter?.value || '').toLowerCase().trim();
-        const rows = quotesTable.querySelectorAll('tbody tr[data-estado]');
+        const term = searchInput.value.toLowerCase().trim();
+        const rows = quotesTable.querySelectorAll('tbody tr');
 
         rows.forEach((row) => {
           const text = row.textContent.toLowerCase();
-          const rowStatus = row.dataset.estado || '';
-          const matchesTerm = !term || text.includes(term);
-          const matchesStatus = !status || rowStatus === status;
-          row.style.display = matchesTerm && matchesStatus ? '' : 'none';
+          row.style.display = !term || text.includes(term) ? '' : 'none';
         });
-      }
-
-      searchInput?.addEventListener('input', filterQuotes);
-      statusFilter?.addEventListener('change', filterQuotes);
+      });
     })();
   </script>
 </body>

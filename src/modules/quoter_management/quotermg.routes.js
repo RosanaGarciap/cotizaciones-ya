@@ -23,10 +23,11 @@ function requireCotizador(req, res, next) {
 
 router.use(requireSession, requireCotizador);
 
-// Vista principal de Gestionar Cotizaciones
+// Soporta tanto montaje en /dashboard/cotizaciones como en /cotizaciones
 router.get('/', renderQuoterManagement);
-
-// Crear cotización inmutable en BD y generar/descargar PDF
 router.post('/', createAndGeneratePdf);
+
+router.get('/cotizaciones', renderQuoterManagement);
+router.post('/cotizaciones', createAndGeneratePdf);
 
 export default router;

@@ -4,17 +4,16 @@ import PDFDocument from 'pdfkit';
 import { pool } from './../../../db/pool.js';
 
 /**
- * GET /
- * Carga los productos y servicios activos/aprobados de la empresa del cotizador
- * y renderiza la vista principal de Gestionar Cotizaciones.
+ * GET /dashboard/cotizaciones (o /cotizaciones)
+ * Carga los ítems aprobados y activos de la empresa del cotizador,
+ * consulta las cotizaciones registradas y renderiza la vista.
  */
 export async function renderQuoterManagement(req, res, next) {
   try {
     const currentUser = req.session.user;
-    const empresaId = currentUser.empresa_id;
+    const empresaId = Number(currentUser.empresa_id);
 
-    // TODO (validaciones futuras): verificar que empresaId esté presente y sea válido.
-    const query = `
+    const itemsQuery = `
       SELECT
         ic.item_id AS id,
         ic.tipo_item AS tipo,
@@ -37,14 +36,32 @@ export async function renderQuoterManagement(req, res, next) {
       ORDER BY nombre ASC
     `;
 
-    const { rows } = await pool.query(query, [empresaId]);
+    const quotesQuery = `
+      SELECT
+        id,
+        empresa_id,
+        usuario_id,
+        total,
+        creado_en
+      FROM cotizacion
+      WHERE empresa_id = $1
+      ORDER BY creado_en DESC, id DESC
+    `;
+
+    const [itemsRes, quotesRes] = await Promise.all([
+      pool.query(itemsQuery, [empresaId]),
+      pool.query(quotesQuery, [empresaId])
+    ]);
 
     return res.render('modules/quoter_management/quotermg', {
+      title: 'Gestionar cotizaciones | Cotizaciones Ya!',
       user: currentUser,
-      items: rows,
+      items: itemsRes.rows,
+      cotizaciones: quotesRes.rows,
       empresaNombre: currentUser.empresa_nombre || 'Mi Empresa',
       activePage: 'cotizaciones',
-      errorMessage: null
+      error: null,
+      success: null
     });
   } catch (err) {
     return next(err);
@@ -52,30 +69,40 @@ export async function renderQuoterManagement(req, res, next) {
 }
 
 /**
- * POST /
- * Registra la cotización de forma inmutable en BD (sin edición ni eliminación posterior)
- * y genera el PDF con nombre, precio, IVA, cantidad y precio total.
+ * POST /dashboard/cotizaciones (o /cotizaciones)
+ * Registra la cotización de forma inmutable en BD y genera/descarga el PDF.
+ * Acepta tanto arrays paralelos (items[] + cantidades[]) como objetos { item_id, cantidad, selected }.
  */
 export async function createAndGeneratePdf(req, res, next) {
   const client = await pool.connect();
   try {
     const currentUser = req.session.user;
-    const empresaId = currentUser.empresa_id;
+    const empresaId = Number(currentUser.empresa_id);
     const usuarioId = currentUser.id;
 
-    // TODO (validaciones futuras): reemplazar/complementar con validación de esquema (ej. Joi)
-    // y reglas estrictas de rangos, duplicados y formato de entrada.
-    const rawItems = Array.isArray(req.body.items)
-      ? req.body.items
-      : Object.values(req.body.items || {});
+    let selected = [];
 
-    const selected = rawItems
-      .filter((entry) => entry && (entry.selected === '1' || entry.selected === true || entry.selected === 'true'))
-      .map((entry) => ({
-        itemId: Number(entry.item_id),
-        cantidad: Number.parseInt(entry.cantidad, 10)
-      }))
-      .filter((entry) => Number.isInteger(entry.itemId) && entry.itemId > 0);
+    if (Array.isArray(req.body.items) && Array.isArray(req.body.cantidades)) {
+      selected = req.body.items.map((itemIdVal, idx) => ({
+        itemId: Number(itemIdVal),
+        cantidad: Number.parseInt(req.body.cantidades[idx], 10)
+      }));
+    } else {
+      const rawItems = Array.isArray(req.body.items)
+        ? req.body.items
+        : Object.values(req.body.items || {});
+
+      selected = rawItems
+        .filter((entry) => entry && (entry.selected === '1' || entry.selected === true || entry.selected === 'true' || entry.selected === undefined))
+        .map((entry) => ({
+          itemId: Number(entry.item_id),
+          cantidad: Number.parseInt(entry.cantidad, 10)
+        }));
+    }
+
+    selected = selected.filter(
+      (entry) => Number.isInteger(entry.itemId) && entry.itemId > 0
+    );
 
     if (selected.length === 0) {
       return res.status(400).send('Debes seleccionar al menos un producto o servicio para guardar la cotización.');
@@ -99,7 +126,7 @@ export async function createAndGeneratePdf(req, res, next) {
       );
       const linkRow = linkRes.rows[0];
 
-      if (!linkRow || Number(linkRow.empresa_id) !== Number(empresaId)) {
+      if (!linkRow || Number(linkRow.empresa_id) !== empresaId) {
         await client.query('ROLLBACK');
         return res.status(400).send(`El ítem #${entry.itemId} no pertenece a tu empresa.`);
       }
@@ -138,7 +165,6 @@ export async function createAndGeneratePdf(req, res, next) {
       });
     }
 
-    // Inserción inmutable: no se exponen flujos de actualización ni borrado para cotizaciones guardadas
     const cotizacionInsert = await client.query(
       `INSERT INTO cotizacion (empresa_id, usuario_id, total)
        VALUES ($1, $2, $3)
@@ -173,7 +199,6 @@ export async function createAndGeneratePdf(req, res, next) {
 
     await client.query('COMMIT');
 
-    // Generación del PDF con Nombre, Precio, IVA, Cantidad y Precio total al final
     const pdfDir = path.resolve('storage/cotizaciones');
     fs.mkdirSync(pdfDir, { recursive: true });
     const pdfFilePath = path.join(pdfDir, `cotizacion-${cotizacionId}.pdf`);
@@ -188,9 +213,11 @@ export async function createAndGeneratePdf(req, res, next) {
       doc.moveDown(0.4);
       doc.fontSize(10).font('Helvetica').text(`Empresa: ${currentUser.empresa_nombre || 'Mi Empresa'}`);
       doc.text(`Elaborado por: ${currentUser.nombre || currentUser.email || 'Cotizador'}`);
+      if (req.body.cliente_nombre) {
+        doc.text(`Cliente: ${req.body.cliente_nombre}`);
+      }
       doc.moveDown(1);
 
-      // Encabezados de tabla
       doc.fontSize(10).font('Helvetica-Bold');
       const headerY = doc.y;
       doc.text('Nombre', 40, headerY, { width: 205 });
