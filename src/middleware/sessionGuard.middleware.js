@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import PDFDocument from 'pdfkit';
 
-const INACTIVITY_TIMEOUT_MS = 60 * 1000; // 1 minuto
+const INACTIVITY_TIMEOUT_MS = 60 * 10000; // 10 minutes in milliseconds
 
 export const DOC_TYPES = Object.freeze({
   INFORME: 1,
