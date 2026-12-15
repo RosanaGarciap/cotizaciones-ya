@@ -64,15 +64,15 @@
           <a class="nav-link" href="/dashboard/empresas">
             <i class="bi bi-building me-2"></i>Empresas registradas
           </a>
-        <% } else { %>
+        <% } elif ( isRegente && isSuperuser ) { %>
           <a class="nav-link" href="/dashboard/empresa">
             <i class="bi bi-building me-2"></i>Datos de mi empresa
           </a>
-        <% } %>
-
         <a class="nav-link" href="/dashboard/configuracion">
           <i class="bi bi-gear me-2"></i>Configuración
         </a>
+        <% } %>
+
       </nav>
       <form method="POST" action="/logout" class="mt-3">
         <button type="submit" class="btn btn-outline-danger btn-sm rounded-pill w-100">
