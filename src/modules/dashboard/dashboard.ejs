@@ -64,13 +64,10 @@
           <a class="nav-link" href="/dashboard/empresas">
             <i class="bi bi-building me-2"></i>Empresas registradas
           </a>
-        <% } elif ( isRegente && isSuperuser ) { %>
+        <% } elif (isRegente) { %>
           <a class="nav-link" href="/dashboard/empresa">
             <i class="bi bi-building me-2"></i>Datos de mi empresa
           </a>
-        <a class="nav-link" href="/dashboard/configuracion">
-          <i class="bi bi-gear me-2"></i>Configuración
-        </a>
         <% } %>
 
       </nav>
