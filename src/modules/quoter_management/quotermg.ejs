@@ -278,35 +278,36 @@
 
               <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0" id="quotesTable">
-                  <thead class="table-light">
+                    <thead class="table-light">
                     <tr>
-                      <th>#</th>
-                      <th>Fecha de creación</th>
-                      <th class="text-end">Total</th>
+                        <th>Código</th>
+                        <th>Fecha de emisión</th>
+                        <th class="text-end">Total</th>
                     </tr>
-                  </thead>
-                  <tbody>
+                    </thead>
+                    <tbody>
                     <% if (listaCotizaciones.length === 0) { %>
-                      <tr>
-                        <td colspan="3" class="text-center text-muted py-4">
-                          No hay cotizaciones registradas todavía. Haz clic en <strong>Nueva cotización</strong> para crear la primera.
-                        </td>
-                      </tr>
-                    <% } else { %>
-                      <% listaCotizaciones.forEach((cot) => { %>
                         <tr>
-                          <td class="fw-semibold">#<%= cot.id ?? cot.cotizacion_id %></td>
-                          <td>
-                            <%= cot.creado_en ? new Date(cot.creado_en).toLocaleString('es-VE') : '-' %>
-                          </td>
-                          <td class="text-end fw-semibold">
-                            $<%= Number(cot.total || 0).toFixed(2) %>
-                          </td>
+                        <td colspan="3" class="text-center text-muted py-4">
+                            No hay cotizaciones registradas todavía. Haz clic en <strong>Nueva cotización</strong> para crear la primera.
+                        </td>
                         </tr>
-                      <% }) %>
+                    <% } else { %>
+                        <% listaCotizaciones.forEach((cot) => {
+                        const codigoCotizacion = cot.codigo || `COT-${String(cot.id ?? cot.cotizacion_id ?? '').padStart(6, '0')}`;
+                        %>
+                        <tr>
+                            <td class="fw-semibold"><%= codigoCotizacion %></td>
+                            <td>
+                            <%= (cot.fecha_emision || cot.creado_en) ? new Date(cot.fecha_emision || cot.creado_en).toLocaleString('es-VE') : '-' %>
+                            </td>
+                            <td class="text-end fw-semibold">
+                            $<%= Number(cot.total_con_iva ?? cot.total ?? 0).toFixed(2) %>
+                            </td>
+                        </tr>
+                        <% }) %>
                     <% } %>
-                  </tbody>
-                </table>
+                    </tbody>                </table>
               </div>
             </div>
           </div>
