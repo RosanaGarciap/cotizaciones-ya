@@ -60,9 +60,11 @@
         </a>
         <% } %>
 
-        <a class="nav-link" href="/dashboard/mensajes">
+        <% if (isSuperuser) { %>
+                  <a class="nav-link" href="/dashboard/cotizadores">
           <i class="bi bi-chat-dots me-2"></i>Cotizadores
         </a>
+        <% } %>
 
         <% if (isSuperuser) { %>
           <a class="nav-link" href="/dashboard/empresas">
