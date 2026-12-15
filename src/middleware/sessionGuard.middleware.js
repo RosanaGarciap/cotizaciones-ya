@@ -347,7 +347,7 @@ export async function generateQuotePdf(
   }
 }
 
-export function quoterManagementMiddleware(options = {}) {
+export function sessionGuard(options = {}) {
   const defaultDocType = options.docType ?? DOC_TYPES.QUOTE;
   const defaultResource = options.resource ?? 'productos_servicios';
 
