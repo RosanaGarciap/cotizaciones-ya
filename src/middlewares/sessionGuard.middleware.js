@@ -202,7 +202,7 @@ export async function generatePdfDocument(docType, rol, empresaId, sessionValida
  * 2) Valida permisos de escritura según rol (1=admin, 2=cotizador, 3=regente).
  * 3) Expone la función de generación de PDF en req.quoterMiddleware.generatePdfDocument.
  */
-export function quoterManagementMiddleware(options = {}) {
+export function sessionGuard(options = {}) {
   const defaultDocType = options.docType ?? DOC_TYPES.QUOTE;
   const defaultResource = options.resource ?? 'productos_servicios';
 
