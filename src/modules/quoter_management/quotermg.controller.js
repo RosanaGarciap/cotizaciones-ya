@@ -4,9 +4,9 @@ import PDFDocument from 'pdfkit';
 import { pool } from './../../../db/pool.js';
 
 /**
- * GET /dashboard/cotizaciones (o /cotizaciones)
- * Carga los ítems aprobados y activos de la empresa del cotizador,
- * consulta las cotizaciones registradas y renderiza la vista.
+ * GET /dashboard/cotizaciones
+ * Carga los ítems aprobados y activos de la empresa con su IVA desde `categorias`,
+ * consulta las cotizaciones registradas en `cotizaciones` y renderiza `quotermg`.
  */
 export async function renderQuoterManagement(req, res, next) {
   try {
@@ -14,41 +14,47 @@ export async function renderQuoterManagement(req, res, next) {
     const empresaId = Number(currentUser.empresa_id);
 
     const itemsQuery = `
-  SELECT
-    ic.item_id AS id,
-    ic.tipo_item AS tipo,
-    COALESCE(p.nombre, s.nombre) AS nombre,
-    p.marca AS marca,
-    p.fabricante AS fabricante,
-    s.descripcion AS descripcion,
-    COALESCE(p.precio_unitario, s.precio_unitario, 0) AS precio,
-    COALESCE(cp.iva_porcentaje, cs.iva_porcentaje, 16) AS iva,
-    COALESCE(p.activo, s.activo, false) AS activo,
-    COALESCE(p.estado_aprobacion, s.estado_aprobacion, '') AS estado_aprobacion
-  FROM item_company ic
-  LEFT JOIN producto p
-    ON ic.tipo_item = 'producto' AND p.item_id = ic.item_id
-  LEFT JOIN categorias cp
-    ON cp.id = p.categoria_id
-  LEFT JOIN servicio s
-    ON ic.tipo_item = 'servicio' AND s.item_id = ic.item_id
-  LEFT JOIN categorias cs
-    ON cs.id = s.categoria_id
-  WHERE ic.empresa_id = $1
-    AND COALESCE(p.activo, s.activo, false) = TRUE
-    AND LOWER(COALESCE(p.estado_aprobacion, s.estado_aprobacion, '')) = 'aprobado'
-  ORDER BY nombre ASC
-`;
+      SELECT
+        ic.item_id AS id,
+        ic.tipo_item AS tipo,
+        COALESCE(p.nombre, s.nombre) AS nombre,
+        p.marca AS marca,
+        p.fabricante AS fabricante,
+        COALESCE(p.descripcion, s.descripcion, '') AS descripcion,
+        COALESCE(p.precio_unitario, s.precio_unitario, 0) AS precio_unitario,
+        COALESCE(cp.titulo, cs.titulo, 'Sin categoría') AS categoria_titulo,
+        COALESCE(cp.iva_porcentaje, cs.iva_porcentaje, 0) AS iva_porcentaje,
+        COALESCE(p.activo, s.activo, false) AS activo,
+        COALESCE(p.estado_aprobacion, s.estado_aprobacion, '') AS estado_aprobacion
+      FROM item_company ic
+      LEFT JOIN producto p
+        ON ic.tipo_item = 'producto' AND p.item_id = ic.item_id
+      LEFT JOIN categorias cp
+        ON cp.id = p.categoria_id
+      LEFT JOIN servicio s
+        ON ic.tipo_item = 'servicio' AND s.item_id = ic.item_id
+      LEFT JOIN categorias cs
+        ON cs.id = s.categoria_id
+      WHERE ic.empresa_id = $1
+        AND COALESCE(p.activo, s.activo, false) = TRUE
+        AND LOWER(COALESCE(p.estado_aprobacion, s.estado_aprobacion, '')) = 'aprobado'
+      ORDER BY nombre ASC
+    `;
+
     const quotesQuery = `
       SELECT
         id,
         empresa_id,
-        usuario_id,
-        total,
-        creado_en
-      FROM cotizacion
+        creado_por,
+        codigo,
+        cliente_nombre,
+        fecha_emision,
+        subtotal_sin_iva,
+        total_iva,
+        total_con_iva
+      FROM cotizaciones
       WHERE empresa_id = $1
-      ORDER BY creado_en DESC, id DESC
+      ORDER BY fecha_emision DESC, id DESC
     `;
 
     const [itemsRes, quotesRes] = await Promise.all([
@@ -72,23 +78,24 @@ export async function renderQuoterManagement(req, res, next) {
 }
 
 /**
- * POST /dashboard/cotizaciones (o /cotizaciones)
- * Registra la cotización de forma inmutable en BD y genera/descarga el PDF.
- * Acepta tanto arrays paralelos (items[] + cantidades[]) como objetos { item_id, cantidad, selected }.
+ * POST /dashboard/cotizaciones
+ * Registra la cotización inmutable en `cotizaciones` y `detalle_cotizacion`
+ * y genera/descarga el PDF con los totales y snapshots del momento.
  */
 export async function createAndGeneratePdf(req, res, next) {
   const client = await pool.connect();
   try {
     const currentUser = req.session.user;
     const empresaId = Number(currentUser.empresa_id);
-    const usuarioId = currentUser.id;
+    const usuarioId = Number(currentUser.id);
+    const clienteNombre = String(req.body.cliente_nombre || '').trim() || 'Cliente General';
 
     let selected = [];
 
     if (Array.isArray(req.body.items) && Array.isArray(req.body.cantidades)) {
       selected = req.body.items.map((itemIdVal, idx) => ({
         itemId: Number(itemIdVal),
-        cantidad: Number.parseInt(req.body.cantidades[idx], 10)
+        cantidad: Number(req.body.cantidades[idx])
       }));
     } else {
       const rawItems = Array.isArray(req.body.items)
@@ -99,7 +106,7 @@ export async function createAndGeneratePdf(req, res, next) {
         .filter((entry) => entry && (entry.selected === '1' || entry.selected === true || entry.selected === 'true' || entry.selected === undefined))
         .map((entry) => ({
           itemId: Number(entry.item_id),
-          cantidad: Number.parseInt(entry.cantidad, 10)
+          cantidad: Number(entry.cantidad)
         }));
     }
 
@@ -112,19 +119,21 @@ export async function createAndGeneratePdf(req, res, next) {
     }
 
     for (const entry of selected) {
-      if (!Number.isInteger(entry.cantidad) || entry.cantidad < 1) {
-        return res.status(400).send('La cantidad de cada ítem seleccionado debe ser un número entero mayor o igual a 1.');
+      if (!Number.isFinite(entry.cantidad) || entry.cantidad <= 0) {
+        return res.status(400).send('La cantidad de cada ítem seleccionado debe ser mayor que 0.');
       }
     }
 
     await client.query('BEGIN');
 
     const detalles = [];
-    let totalCotizacion = 0;
+    let subtotalSinIvaTotal = 0;
+    let totalIvaGeneral = 0;
+    let totalConIvaGeneral = 0;
 
     for (const entry of selected) {
       const linkRes = await client.query(
-        'SELECT tipo_item, empresa_id FROM item_company WHERE item_id = $1',
+        'SELECT item_id, empresa_id, tipo_item FROM item_company WHERE item_id = $1',
         [entry.itemId]
       );
       const linkRow = linkRes.rows[0];
@@ -134,15 +143,32 @@ export async function createAndGeneratePdf(req, res, next) {
         return res.status(400).send(`El ítem #${entry.itemId} no pertenece a tu empresa.`);
       }
 
-      const tableName = linkRow.tipo_item === 'servicio' ? 'servicio' : 'producto';
-      const itemRes = await client.query(
-        `SELECT nombre, precio, COALESCE(iva, 16) AS iva
-         FROM ${tableName}
-         WHERE item_id = $1
-           AND activo = TRUE
-           AND LOWER(estado_aprobacion) = 'aprobado'`,
-        [entry.itemId]
-      );
+      const isServicio = linkRow.tipo_item === 'servicio';
+      const itemQuery = isServicio
+        ? `SELECT
+             s.item_id,
+             s.nombre,
+             s.precio_unitario,
+             COALESCE(c.titulo, 'Sin categoría') AS categoria_titulo,
+             COALESCE(c.iva_porcentaje, 0) AS iva_porcentaje
+           FROM servicio s
+           LEFT JOIN categorias c ON c.id = s.categoria_id
+           WHERE s.item_id = $1
+             AND s.activo = TRUE
+             AND LOWER(s.estado_aprobacion) = 'aprobado'`
+        : `SELECT
+             p.item_id,
+             p.nombre,
+             p.precio_unitario,
+             COALESCE(c.titulo, 'Sin categoría') AS categoria_titulo,
+             COALESCE(c.iva_porcentaje, 0) AS iva_porcentaje
+           FROM producto p
+           LEFT JOIN categorias c ON c.id = p.categoria_id
+           WHERE p.item_id = $1
+             AND p.activo = TRUE
+             AND LOWER(p.estado_aprobacion) = 'aprobado'`;
+
+      const itemRes = await client.query(itemQuery, [entry.itemId]);
       const itemRow = itemRes.rows[0];
 
       if (!itemRow) {
@@ -150,51 +176,89 @@ export async function createAndGeneratePdf(req, res, next) {
         return res.status(400).send(`El ítem #${entry.itemId} no está disponible o no está aprobado.`);
       }
 
-      const precioUnitario = Number(itemRow.precio);
-      const ivaPorcentaje = Number(itemRow.iva);
-      const subtotalBase = precioUnitario * entry.cantidad;
-      const montoIva = subtotalBase * (ivaPorcentaje / 100);
-      const totalLinea = subtotalBase + montoIva;
+      const precioUnitario = Number(itemRow.precio_unitario);
+      const ivaPorcentaje = Number(itemRow.iva_porcentaje);
+      const cantidad = Number(entry.cantidad);
+      const subtotalLinea = Number((precioUnitario * cantidad).toFixed(2));
+      const ivaLinea = Number((subtotalLinea * (ivaPorcentaje / 100)).toFixed(2));
+      const totalLinea = Number((subtotalLinea + ivaLinea).toFixed(2));
 
-      totalCotizacion += totalLinea;
+      subtotalSinIvaTotal = Number((subtotalSinIvaTotal + subtotalLinea).toFixed(2));
+      totalIvaGeneral = Number((totalIvaGeneral + ivaLinea).toFixed(2));
+      totalConIvaGeneral = Number((totalConIvaGeneral + totalLinea).toFixed(2));
 
       detalles.push({
-        itemId: entry.itemId,
-        nombre: itemRow.nombre,
-        precioUnitario,
-        ivaPorcentaje,
-        cantidad: entry.cantidad,
+        itemId: Number(itemRow.item_id),
+        nombreSnapshot: itemRow.nombre,
+        categoriaSnapshot: itemRow.categoria_titulo,
+        ivaPorcentajeSnapshot: ivaPorcentaje,
+        cantidad,
+        precioUnitarioSnapshot: precioUnitario,
+        subtotalLinea,
+        ivaLinea,
         totalLinea
       });
     }
 
+    const codigoTemporal = `COT-${Date.now()}`;
     const cotizacionInsert = await client.query(
-      `INSERT INTO cotizacion (empresa_id, usuario_id, total)
-       VALUES ($1, $2, $3)
-       RETURNING id, creado_en`,
-      [empresaId, usuarioId, totalCotizacion.toFixed(2)]
+      `INSERT INTO cotizaciones (
+         empresa_id,
+         creado_por,
+         codigo,
+         cliente_nombre,
+         subtotal_sin_iva,
+         total_iva,
+         total_con_iva
+       )
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, codigo, fecha_emision`,
+      [
+        empresaId,
+        Number.isInteger(usuarioId) && usuarioId > 0 ? usuarioId : null,
+        codigoTemporal,
+        clienteNombre,
+        subtotalSinIvaTotal.toFixed(2),
+        totalIvaGeneral.toFixed(2),
+        totalConIvaGeneral.toFixed(2)
+      ]
     );
+
     const cotizacionId = cotizacionInsert.rows[0].id;
+    const codigoFinal = `COT-${String(cotizacionId).padStart(6, '0')}`;
+
+    await client.query(
+      `UPDATE cotizaciones SET codigo = $1 WHERE id = $2`,
+      [codigoFinal, cotizacionId]
+    );
 
     for (const det of detalles) {
       await client.query(
-        `INSERT INTO cotizacion_detalle (
-          cotizacion_id,
-          item_id,
-          nombre_item,
-          precio_unitario,
-          iva_porcentaje,
-          cantidad,
-          total_linea
-        )
-        VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        `INSERT INTO detalle_cotizacion (
+           cotizacion_id,
+           empresa_id,
+           item_id,
+           nombre_snapshot,
+           categoria_snapshot,
+           iva_porcentaje_snapshot,
+           cantidad,
+           precio_unitario_snapshot,
+           subtotal_linea,
+           iva_linea,
+           total_linea
+         )
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
         [
           cotizacionId,
+          empresaId,
           det.itemId,
-          det.nombre,
-          det.precioUnitario.toFixed(2),
-          det.ivaPorcentaje,
-          det.cantidad,
+          det.nombreSnapshot,
+          det.categoriaSnapshot,
+          det.ivaPorcentajeSnapshot.toFixed(2),
+          det.cantidad.toFixed(2),
+          det.precioUnitarioSnapshot.toFixed(2),
+          det.subtotalLinea.toFixed(2),
+          det.ivaLinea.toFixed(2),
           det.totalLinea.toFixed(2)
         ]
       );
@@ -204,7 +268,7 @@ export async function createAndGeneratePdf(req, res, next) {
 
     const pdfDir = path.resolve('storage/cotizaciones');
     fs.mkdirSync(pdfDir, { recursive: true });
-    const pdfFilePath = path.join(pdfDir, `cotizacion-${cotizacionId}.pdf`);
+    const pdfFilePath = path.join(pdfDir, `${codigoFinal}.pdf`);
 
     await new Promise((resolve, reject) => {
       const doc = new PDFDocument({ margin: 40, size: 'A4' });
@@ -212,38 +276,39 @@ export async function createAndGeneratePdf(req, res, next) {
 
       doc.pipe(writeStream);
 
-      doc.fontSize(18).font('Helvetica-Bold').text(`Cotización #${cotizacionId}`);
+      doc.fontSize(18).font('Helvetica-Bold').text(`Cotización ${codigoFinal}`);
       doc.moveDown(0.4);
       doc.fontSize(10).font('Helvetica').text(`Empresa: ${currentUser.empresa_nombre || 'Mi Empresa'}`);
+      doc.text(`Cliente: ${clienteNombre}`);
       doc.text(`Elaborado por: ${currentUser.nombre || currentUser.email || 'Cotizador'}`);
-      if (req.body.cliente_nombre) {
-        doc.text(`Cliente: ${req.body.cliente_nombre}`);
-      }
       doc.moveDown(1);
 
       doc.fontSize(10).font('Helvetica-Bold');
       const headerY = doc.y;
-      doc.text('Nombre', 40, headerY, { width: 205 });
-      doc.text('Precio', 250, headerY, { width: 80 });
-      doc.text('IVA', 335, headerY, { width: 55 });
-      doc.text('Cantidad', 395, headerY, { width: 65 });
-      doc.text('Subtotal', 465, headerY, { width: 90, align: 'right' });
+      doc.text('Nombre', 40, headerY, { width: 190 });
+      doc.text('Precio', 235, headerY, { width: 75 });
+      doc.text('IVA', 315, headerY, { width: 55 });
+      doc.text('Cant.', 375, headerY, { width: 60 });
+      doc.text('Total', 440, headerY, { width: 115, align: 'right' });
       doc.moveDown(0.6);
 
       doc.font('Helvetica');
       for (const det of detalles) {
         const rowY = doc.y;
-        doc.text(det.nombre, 40, rowY, { width: 205 });
-        doc.text(`${det.precioUnitario.toFixed(2)} USD`, 250, rowY, { width: 80 });
-        doc.text(`${det.ivaPorcentaje}%`, 335, rowY, { width: 55 });
-        doc.text(`${det.cantidad}`, 395, rowY, { width: 65 });
-        doc.text(`${det.totalLinea.toFixed(2)} USD`, 465, rowY, { width: 90, align: 'right' });
+        doc.text(det.nombreSnapshot, 40, rowY, { width: 190 });
+        doc.text(`${det.precioUnitarioSnapshot.toFixed(2)} USD`, 235, rowY, { width: 75 });
+        doc.text(`${det.ivaPorcentajeSnapshot}%`, 315, rowY, { width: 55 });
+        doc.text(`${det.cantidad}`, 375, rowY, { width: 60 });
+        doc.text(`${det.totalLinea.toFixed(2)} USD`, 440, rowY, { width: 115, align: 'right' });
         doc.moveDown(0.8);
       }
 
-      doc.moveDown(1.2);
+      doc.moveDown(1);
+      doc.fontSize(10).font('Helvetica').text(`Subtotal sin IVA: ${subtotalSinIvaTotal.toFixed(2)} USD`, { align: 'right' });
+      doc.text(`Total IVA: ${totalIvaGeneral.toFixed(2)} USD`, { align: 'right' });
+      doc.moveDown(0.3);
       doc.fontSize(13).font('Helvetica-Bold').text(
-        `Precio total de la cotización: ${totalCotizacion.toFixed(2)} USD`,
+        `Precio total de la cotización: ${totalConIvaGeneral.toFixed(2)} USD`,
         { align: 'right' }
       );
 
@@ -253,7 +318,7 @@ export async function createAndGeneratePdf(req, res, next) {
       writeStream.on('error', reject);
     });
 
-    return res.download(pdfFilePath, `cotizacion-${cotizacionId}.pdf`);
+    return res.download(pdfFilePath, `${codigoFinal}.pdf`);
   } catch (err) {
     try {
       await client.query('ROLLBACK');
