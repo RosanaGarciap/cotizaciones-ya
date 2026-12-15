@@ -48,31 +48,24 @@
             <i class="bi bi-box-seam me-2"></i>Mis productos y servicios
           </a>
         <% } %>
-        <% if (isCotizador) { %>
+        <% if (isCotizador || isRegente) { %>
         <a class="nav-link" href="/dashboard/cotizaciones">
           <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
         </a>
         <% } %>
 
         <% if (isRegente) { %>
-        <a class="nav-link" href="/dashboard/cotizaciones">
-          <i class="bi bi-file-earmark-text me-2"></i>Gestionar cotizaciones
-        </a>
-        <% } %>
-
-        <% if (isSuperuser) { %>
-                  <a class="nav-link" href="/dashboard/cotizadores">
+        <a class="nav-link" href="/dashboard/cotizadores">
           <i class="bi bi-chat-dots me-2"></i>Cotizadores
         </a>
+        <a class="nav-link" href="/dashboard/empresa">
+            <i class="bi bi-building me-2"></i>Perfil
+          </a>
         <% } %>
 
         <% if (isSuperuser) { %>
           <a class="nav-link" href="/dashboard/empresas">
             <i class="bi bi-building me-2"></i>Empresas registradas
-          </a>
-        <% } else { %>
-          <a class="nav-link" href="/dashboard/empresa">
-            <i class="bi bi-building me-2"></i>Datos de mi empresa
           </a>
         <% } %>
 
