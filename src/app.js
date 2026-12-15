@@ -74,7 +74,7 @@ app.use(sessionGuard());
 // Mounts dashboard, items, and quoter management routes.
 app.use(dashboardRoutes);
 app.use('/items', itemsRoutes);
-app.use('/dashboard', quotermgRoutes);
+app.use('/dashboard/cotizaciones', quotermgRoutes);
 // Central error handler so unhandled route or middleware errors return a clean 500 response.
 app.use((err, req, res, next) => {
   console.error(err);

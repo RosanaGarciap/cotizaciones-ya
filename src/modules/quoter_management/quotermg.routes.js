@@ -27,7 +27,4 @@ router.use(requireSession, requireCotizador);
 router.get('/', renderQuoterManagement);
 router.post('/', createAndGeneratePdf);
 
-router.get('/cotizaciones', renderQuoterManagement);
-router.post('/cotizaciones', createAndGeneratePdf);
-
 export default router;

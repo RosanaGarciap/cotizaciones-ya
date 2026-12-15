@@ -53,7 +53,7 @@ export async function renderQuoterManagement(req, res, next) {
       pool.query(quotesQuery, [empresaId])
     ]);
 
-    return res.render('modules/quoter_management/quotermg', {
+    return res.render('quotermg', {
       title: 'Gestionar cotizaciones | Cotizaciones Ya!',
       user: currentUser,
       items: itemsRes.rows,
