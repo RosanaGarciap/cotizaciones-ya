@@ -11,6 +11,7 @@ import itemsRoutes from './modules/items/items.routes.js';
 import dashboardRoutes from './modules/dashboard/dashboard.routes.js';
 import quotermgRoutes from './modules/quoter_management/quotermg.routes.js';
 import { sessionGuard } from './middlewares/sessionGuard.middleware.js'; // Al mismo nivel que modules
+import quotersRoutes from './modules/quoters/quoters.routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,6 +41,7 @@ app.set('views',[
     path.join(__dirname, 'modules', 'dashboard'),
     path.join(__dirname, 'modules', 'items'),
     path.join(__dirname, 'modules', 'quoter_management'),
+    path.join(__dirname, 'modules', 'quoters'),
 ] );
 
 // Parses URL-encoded form data, JSON payloads, and serves static assets.
@@ -75,6 +77,7 @@ app.use(sessionGuard());
 app.use(dashboardRoutes);
 app.use('/items', itemsRoutes);
 app.use('/dashboard/cotizaciones', quotermgRoutes);
+app.use('/dashboard/cotizadores', quotersRoutes);
 // Central error handler so unhandled route or middleware errors return a clean 500 response.
 app.use((err, req, res, next) => {
   console.error(err);
