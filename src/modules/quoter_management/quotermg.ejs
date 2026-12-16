@@ -81,7 +81,6 @@
 
     <!-- Contenido principal -->
     <main class="flex-grow-1 p-3 p-lg-4">
-      <% if (!isCotizador) { %>
         <div class="app-card p-4" role="alert">
           <h1 class="h5 text-brand mb-1">Acceso restringido al rol Cotizador</h1>
           <p class="small text-secondary mb-3">
@@ -91,12 +90,13 @@
             Volver al resumen general
           </a>
         </div>
-      <% } else { %>
+      
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
           <div>
             <h1 class="h5 text-brand mb-0">Gestionar cotizaciones</h1>
             <small class="text-secondary">Crea, consulta y genera cotizaciones en PDF de <%= empresaNombreSafe %></small>
           </div>
+          <% if (isCotizador) { %>
           <button
             class="btn btn-primary rounded-pill px-4"
             type="button"
@@ -107,6 +107,7 @@
           >
             <i class="bi bi-plus-lg me-2"></i>Nueva cotización
           </button>
+          } %>
         </div>
 
         <% if (typeof success !== 'undefined' && success) { %>
@@ -122,7 +123,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
           </div>
         <% } %>
-
+        <% if (isCotizador) { %>
         <!-- Formulario colapsable: Nueva cotización -->
         <div class="collapse mb-4" id="newQuoteCollapse">
           <div class="app-card p-3 p-lg-4">
@@ -150,7 +151,7 @@
                     <i class="bi bi-plus-circle me-1"></i>Agregar ítem
                   </button>
                 </div>
-
+<% } %>
                 <div class="table-responsive">
                   <table class="table table-bordered align-middle mb-0" id="quoteLinesTable">
                     <thead class="table-light">
