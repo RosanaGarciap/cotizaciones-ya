@@ -236,10 +236,6 @@ export async function deleteQuoter(req, res, next) {
       `/dashboard/cotizadoress?empresa_id=${quoter.empresa_id}&success=Cotizador+eliminado`
     );
   } catch (err) {
-      return res.status(500).send({
-      message: err.message,
-      code: err.code,
-      detail: err.detail,
-    });
+    return next(err);
   }
 }

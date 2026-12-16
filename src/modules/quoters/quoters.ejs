@@ -54,7 +54,7 @@
             <% } %>
           </p>
         </div>
-        <span class="badge rounded-pill text-bg-success"><%= estado || 'Activo' %></span>
+        <span class="badge rounded-pill text-bg-success"><%= typeof estado !== 'undefined' && estado ? estado : 'Activo' %></span>
       </div>
 
       <% if (typeof errorMessage !== 'undefined' && errorMessage) { %>
