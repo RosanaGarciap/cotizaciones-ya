@@ -88,7 +88,12 @@ export async function createAndGeneratePdf(req, res, next) {
     const currentUser = req.session.user;
     const empresaId = Number(currentUser.empresa_id);
     const usuarioId = Number(currentUser.id);
-    const clienteNombre = String(req.body.cliente_nombre || '').trim() || 'Cliente General';
+
+    const clienteNombre = String(req.body.cliente_nombre || '').trim();
+
+    if (!clienteNombre) {
+      return res.status(400).send('El nombre del cliente es obligatorio para crear la cotización.');
+    }
 
     let selected = [];
 

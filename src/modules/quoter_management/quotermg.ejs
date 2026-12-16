@@ -129,6 +129,20 @@
             <h2 class="h6 text-brand mb-3">Crear nueva cotización</h2>
 
             <form method="POST" action="/dashboard/cotizaciones" id="createQuoteForm">
+                <div class="mb-3">
+                <label for="clienteNombre" class="form-label small text-secondary fw-semibold">
+                    Cliente *
+                </label>
+                <input
+                    type="text"
+                    id="clienteNombre"
+                    name="cliente_nombre"
+                    class="form-control"
+                    placeholder="Ej. Distribuidora Central C.A."
+                    maxlength="140"
+                    required
+                >
+                </div>
               <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-2">
                   <label class="form-label small text-secondary fw-semibold mb-0">Productos o servicios aprobados *</label>
