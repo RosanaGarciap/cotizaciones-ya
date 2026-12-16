@@ -66,7 +66,7 @@ export async function renderDashboardResume(req, res, next) {
           `,
           [empresaId, userId]
         );
-        actividadMes = Number(quotesRes.rows[0]?.total || 0);
+        actividadMes = Number(userId);
       } else {
         const quotesRes = await pool.query(
           `
@@ -78,7 +78,7 @@ export async function renderDashboardResume(req, res, next) {
           `,
           [empresaId]
         );
-        actividadMes = Number(userId);
+        actividadMes = Number(quotesRes.rows[0]?.total || 0);
       }
     } catch (quoteErr) {
       console.warn('No se pudo consultar cotizaciones para Actividad del Mes:', quoteErr.message);
