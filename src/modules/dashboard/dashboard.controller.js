@@ -60,7 +60,7 @@ export async function renderDashboardResume(req, res, next) {
           SELECT COUNT(*)::int AS total
           FROM cotizaciones
           WHERE empresa_id = $1
-            AND usuario_id = $2
+            AND creado_por = $2
             AND fecha_emision >= DATE_TRUNC('month', CURRENT_TIMESTAMP)
             AND fecha_emision <  DATE_TRUNC('month', CURRENT_TIMESTAMP) + INTERVAL '1 month'
           `,
