@@ -55,6 +55,7 @@ export async function renderDashboardResume(req, res, next) {
         actividadMes = Number(quotesRes.rows[0]?.total || 0);
       } else if (rol === 'cotizador') {
         const userId = Number(sessionUser.userId);
+        console.log('DEBUG cotizador -> sessionUser:', sessionUser, '| userId:', userId);
         const quotesRes = await pool.query(
           `
           SELECT COUNT(*)::int AS total
