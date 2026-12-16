@@ -110,7 +110,7 @@ export async function createQuoter(req, res, next) {
       return res
         .status(400)
         .redirect(
-          `/dashboard/cotizadoress?empresa_id=${empresaId}&error=Nombre+y+correo+son+obligatorios`
+          `/dashboard/cotizadores?empresa_id=${empresaId}&error=Nombre+y+correo+son+obligatorios`
         );
     }
 
@@ -122,7 +122,7 @@ export async function createQuoter(req, res, next) {
       return res
         .status(409)
         .redirect(
-          `/dashboard/cotizadoress?empresa_id=${empresaId}&error=Ya+existe+un+usuario+con+ese+correo`
+          `/dashboard/cotizadores?empresa_id=${empresaId}&error=Ya+existe+un+usuario+con+ese+correo`
         );
     }
 
@@ -139,7 +139,7 @@ export async function createQuoter(req, res, next) {
     return res
       .status(201)
       .redirect(
-        `/dashboard/cotizadoress?empresa_id=${empresaId}&success=Cotizador+registrado+correctamente`
+        `/dashboard/cotizadores?empresa_id=${empresaId}&success=Cotizador+registrado+correctamente`
       );
   } catch (err) {
     return next(err);
@@ -153,7 +153,7 @@ export async function toggleQuoterStatus(req, res, next) {
     const quoterId = parsePositiveInt(req.params.id);
 
     if (!quoterId) {
-      return res.status(400).redirect('/dashboard/cotizadoress?error=ID+invalido');
+      return res.status(400).redirect('/dashboard/cotizadores?error=ID+invalido');
     }
 
     const quoterRes = await pool.query(
@@ -168,13 +168,13 @@ export async function toggleQuoterStatus(req, res, next) {
     if (!quoter) {
       return res
         .status(404)
-        .redirect('/dashboard/cotizadoress?error=Cotizador+no+encontrado');
+        .redirect('/dashboard/cotizadores?error=Cotizador+no+encontrado');
     }
 
     if (isRegente && Number(quoter.empresa_id) !== Number(currentUser.empresa_id)) {
       return res
         .status(403)
-        .redirect('/dashboard/cotizadoress?error=No+autorizado+para+otra+empresa');
+        .redirect('/dashboard/cotizadores?error=No+autorizado+para+otra+empresa');
     }
 
     if (!isRegente && !isAdmin) {
@@ -188,7 +188,7 @@ export async function toggleQuoterStatus(req, res, next) {
     );
 
     return res.redirect(
-      `/dashboard/cotizadoress?empresa_id=${quoter.empresa_id}&success=Estado+actualizado`
+      `/dashboard/cotizadores?empresa_id=${quoter.empresa_id}&success=Estado+actualizado`
     );
   } catch (err) {
     return next(err);
@@ -202,7 +202,7 @@ export async function deleteQuoter(req, res, next) {
     const quoterId = parsePositiveInt(req.params.id);
 
     if (!quoterId) {
-      return res.status(400).redirect('/dashboard/cotizadoress?error=ID+invalido');
+      return res.status(400).redirect('/dashboard/cotizadores?error=ID+invalido');
     }
 
     const quoterRes = await pool.query(
@@ -217,13 +217,13 @@ export async function deleteQuoter(req, res, next) {
     if (!quoter) {
       return res
         .status(404)
-        .redirect('/dashboard/cotizadoress?error=Cotizador+no+encontrado');
+        .redirect('/dashboard/cotizadores?error=Cotizador+no+encontrado');
     }
 
     if (isRegente && Number(quoter.empresa_id) !== Number(currentUser.empresa_id)) {
       return res
         .status(403)
-        .redirect('/dashboard/cotizadoress?error=No+autorizado+para+otra+empresa');
+        .redirect('/dashboard/cotizadores?error=No+autorizado+para+otra+empresa');
     }
 
     if (!isRegente && !isAdmin) {
@@ -233,7 +233,7 @@ export async function deleteQuoter(req, res, next) {
     await pool.query(`DELETE FROM usuarios WHERE id = $1`, [quoterId]);
 
     return res.redirect(
-      `/dashboard/cotizadoress?empresa_id=${quoter.empresa_id}&success=Cotizador+eliminado`
+      `/dashboard/cotizadores?empresa_id=${quoter.empresa_id}&success=Cotizador+eliminado`
     );
   } catch (err) {
     return next(err);
