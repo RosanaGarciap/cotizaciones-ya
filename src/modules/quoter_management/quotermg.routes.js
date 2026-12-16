@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import {
   renderQuoterManagement,
-  createAndGeneratePdf
+  createAndGeneratePdf,
+  downloadQuotePdf
+
 } from './quotermg.controller.js';
 
 const router = Router();
@@ -21,10 +23,8 @@ function requireCotizador(req, res, next) {
   return next();
 }
 
-router.use(requireSession, requireCotizador);
-
-// Soporta tanto montaje en /dashboard/cotizaciones como en /cotizaciones
 router.get('/', renderQuoterManagement);
 router.post('/', createAndGeneratePdf);
+router.get('/:codigo/pdf', downloadQuotePdf);
 
 export default router;

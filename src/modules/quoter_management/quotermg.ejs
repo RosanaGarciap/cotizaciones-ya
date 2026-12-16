@@ -275,14 +275,14 @@
                         $<%= Number(cot.total_con_iva ?? cot.total ?? 0).toFixed(2) %>
                       </td>
                       <td class="text-end">
-                        <a
-                          href="/dashboard/cotizaciones/<%= cot.id %>/pdf"
-                          class="btn btn-outline-danger btn-sm rounded-pill"
-                          title="Descargar <%= codigoCotizacion %> en PDF"
-                          aria-label="Descargar <%= codigoCotizacion %> en PDF"
-                        >
-                          <i class="bi bi-file-earmark-pdf"></i>
-                        </a>
+                            <a
+                            href="/dashboard/cotizaciones/<%= encodeURIComponent(codigoCotizacion) %>/pdf"
+                            class="btn btn-outline-danger btn-sm rounded-pill"
+                            title="Descargar <%= codigoCotizacion %> en PDF"
+                            aria-label="Descargar <%= codigoCotizacion %> en PDF"
+                            >
+                            <i class="bi bi-file-earmark-pdf"></i>
+                            </a>
                       </td>
                     </tr>
                   <% }) %>

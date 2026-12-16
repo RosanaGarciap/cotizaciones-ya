@@ -332,18 +332,18 @@ export async function createAndGeneratePdf(req, res, next) {
 }
 
 /**
- * GET /dashboard/cotizaciones/:id/pdf
- * Verifica pertenencia a la empresa del usuario, genera/recupera el PDF
- * desde `cotizaciones` + `detalle_cotizacion` y fuerza su descarga.
+ * GET /dashboard/cotizaciones/:codigo/pdf
+ * Busca la cotización por `codigo` y `empresa_id` de la sesión,
+ * lee su detalle desde `detalle_cotizacion` y descarga el PDF.
  */
 export async function downloadQuotePdf(req, res, next) {
   try {
     const currentUser = req.session.user;
     const empresaId = Number(currentUser.empresa_id);
-    const cotizacionId = Number.parseInt(req.params.id, 10);
+    const codigoParam = String(req.params.codigo || '').trim().toUpperCase();
 
-    if (!Number.isInteger(cotizacionId) || cotizacionId <= 0) {
-      return res.status(400).send('Identificador de cotización inválido.');
+    if (!codigoParam || !/^[A-Z0-9_-]{1,30}$/.test(codigoParam)) {
+      return res.status(400).send('Código de cotización inválido.');
     }
 
     const quoteRes = await pool.query(
@@ -357,14 +357,14 @@ export async function downloadQuotePdf(req, res, next) {
          total_iva,
          total_con_iva
        FROM cotizaciones
-       WHERE id = $1 AND empresa_id = $2
+       WHERE empresa_id = $1 AND UPPER(TRIM(codigo)) = $2
        LIMIT 1`,
-      [cotizacionId, empresaId]
+      [empresaId, codigoParam]
     );
 
     const quote = quoteRes.rows[0];
     if (!quote) {
-      return res.status(404).send('Cotización no encontrada o no pertenece a tu empresa.');
+      return res.status(404).send('Cotización no encontrada para tu empresa.');
     }
 
     const detailsRes = await pool.query(
@@ -380,10 +380,10 @@ export async function downloadQuotePdf(req, res, next) {
        FROM detalle_cotizacion
        WHERE cotizacion_id = $1 AND empresa_id = $2
        ORDER BY id ASC`,
-      [cotizacionId, empresaId]
+      [quote.id, empresaId]
     );
 
-    const codigoFinal = quote.codigo || `COT-${String(quote.id).padStart(6, '0')}`;
+    const codigoFinal = quote.codigo || codigoParam;
     const pdfDir = path.resolve('storage/cotizaciones');
     fs.mkdirSync(pdfDir, { recursive: true });
     const pdfFilePath = path.join(pdfDir, `${codigoFinal}.pdf`);
