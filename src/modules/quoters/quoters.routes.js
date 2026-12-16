@@ -27,7 +27,7 @@ function requireQuoterManagerRole(req, res, next) {
 }
 
 // Vista principal de gestión de cotizadores (Regente / Administrador)
-router.get('/dashboard', requireAuth, requireQuoterManagerRole, renderQuotersModule);
+router.get('/', requireAuth, requireQuoterManagerRole, renderQuotersModule);
 
 // Crear nuevo cotizador (empresa fija en sesión para Regente; empresa seleccionada para Admin)
 router.post('/', requireAuth, requireQuoterManagerRole, createQuoter);
